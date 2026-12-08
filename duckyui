@@ -4600,54 +4600,8 @@ end)()
 ;(function()
 local V=h._visual
 local mk=V.mk
--- top of the window: full title text, accent outline at the top edge, moving sheen line
-function V.top(win)
-  -- titles shrink to fit instead of truncating with "..."
-  for _,lbl in ipairs({win._titleLabel,win._subtitleLabel}) do
-    pcall(function()
-      if lbl and not lbl:FindFirstChildOfClass('UITextSizeConstraint') then
-        mk('UITextSizeConstraint',{MaxTextSize=lbl.TextSize,MinTextSize=8},lbl)
-        lbl.TextTruncate=Enum.TextTruncate.None
-        lbl.TextScaled=true
-      end
-    end)
-  end
-  -- window outline: accent at the top edge fading to neutral at the bottom
-  pcall(function()
-    local st=win.BodyStroke
-    if st then
-      local old=st:FindFirstChildOfClass('UIGradient')
-      if old then old:Destroy() end
-      mk('UIGradient',{
-        Color=ColorSequence.new(u.Accent,Color3.fromRGB(110,110,120)),
-        Transparency=NumberSequence.new(0,0.65),
-        Rotation=90},st)
-    end
-  end)
-  -- thin accent line along the top edge with a sheen that glides across
-  pcall(function()
-    local body=win.Body
-    if not body or body:FindFirstChild('NU_topline') then return end
-    local line=mk('Frame',{
-      Name='NU_topline',AnchorPoint=Vector2.new(0.5,0),Position=UDim2.new(0.5,0,0,0),
-      Size=UDim2.new(1,-28,0,2),BackgroundColor3=Color3.fromRGB(255,255,255),
-      BorderSizePixel=0,ZIndex=20},body)
-    mk('UICorner',{CornerRadius=UDim.new(1,0)},line)
-    local g2=mk('UIGradient',{
-      Color=ColorSequence.new(Color3.fromRGB(255,255,255),u.Accent),
-      Transparency=NumberSequence.new({
-        NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(0.5,0.1),NumberSequenceKeypoint.new(1,1)}),
-      Offset=Vector2.new(-1,0)},line)
-    if h.Animations==true then
-      pcall(function()
-        a:Create(g2,TweenInfo.new(2.6,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
-          {Offset=Vector2.new(1,0)}):Play()
-      end)
-    else
-      g2.Offset=Vector2.zero
-    end
-  end)
-end
+-- (title scaling removed: it looked out of place; use SidebarWidth in the window options instead)
+function V.top(win) end
 end)()
 
 return h
