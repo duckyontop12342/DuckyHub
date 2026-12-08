@@ -4273,19 +4273,19 @@ function V.chips(root)
   root.DescendantAdded:Connect(function(d) task.defer(function() pcall(one,d) end) end)
 end
 
--- pill style for the selected-tab indicator
+-- pill style for the selected-tab indicator (static part, applied once)
 function V.pill(win)
   local ind=win.Indicator
   if not ind or ind:GetAttribute('NU_pill') then return end
   ind:SetAttribute('NU_pill',true)
-  pcall(function() ind.BackgroundColor3=u.Surface2 end)
+  ind.BackgroundColor3=u.Surface3
   local cr=ind:FindFirstChildOfClass('UICorner') or mk('UICorner',{},ind)
   cr.CornerRadius=UDim.new(0,10)
   local st=ind:FindFirstChildOfClass('UIStroke') or mk('UIStroke',{Thickness=1},ind)
   st.Color=u.StrokeHover or u.Stroke
-  st.Transparency=0.55
+  st.Transparency=0.35
   if not ind:FindFirstChildOfClass('UIGradient') then
-    mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),gray(190)),Rotation=90},ind)
+    mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(150,150,158)),Rotation=90},ind)
   end
 end
 return V
@@ -4338,21 +4338,25 @@ if _isPress and _getMouse and _inside then
   end
 end
 
--- tab indicator: pill style, bouncy pop on every move
+-- tab indicator: dark gradient pill with border, glides from the previous tab
 local origPlace=aa._placeIndicator
 function aa:_placeIndicator(tab)
   V.pill(self)
-  local r=origPlace(self,tab)
   local ind=self.Indicator
-  if ind and h.Animations==true and not self._indFirst then
-    self._indFirst=true
-  elseif ind and h.Animations==true then
-    pcall(function()
-      local sc=ind:FindFirstChild('NU_pop') or mk('UIScale',{Name='NU_pop'},ind)
-      sc.Scale=0.94
-      tw(sc,{Scale=1},0.35,Enum.EasingStyle.Back)
-    end)
-  end
+  local prevY=(ind and ind.Visible and ind.Parent and ind.Parent.Parent) and ind.Parent.AbsolutePosition.Y or nil
+  local r=origPlace(self,tab)
+  pcall(function()
+    ind.BackgroundTransparency=0
+    ind.ZIndex=0
+    local par=ind.Parent
+    if prevY and par and h.Animations==true then
+      local off=prevY-par.AbsolutePosition.Y
+      if math.abs(off)>1 and math.abs(off)<400 then
+        ind.Position=UDim2.fromOffset(0,off)
+        tw(ind,{Position=UDim2.fromOffset(0,0)},0.32,Enum.EasingStyle.Quint)
+      end
+    end
+  end)
   return r
 end
 
@@ -4362,6 +4366,7 @@ function aa:SelectTab(...)
   local r=origSel(self,...)
   pcall(function()
     local t=self.CurrentTab
+    if t and t._icon then tw(t._icon,{ImageColor3=u.Text},0.18) end
     if t and t._pageTitle and t._pageTitle.Text~='' then V.type(t._pageTitle,t._pageTitle.Text,0.02) end
   end)
   return r
