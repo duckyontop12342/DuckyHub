@@ -591,10 +591,10 @@ BorderSizePixel=0,Parent=R})addCorner(T,UDim.new(1,0))local U={Value=ab.Default
 T.Visible=false tween(R,{BackgroundColor3=W and u.Accent or u.Surface3},X*0.6)
 tween(S,{ImageTransparency=W and 0 or 1},X*0.6)return end tween(R,{
 BackgroundColor3=W and u.Accent or u.Surface3},X)tween(T,{Position=W and UDim2.
-new(0,N-3-O,0.5,0)or UDim2.new(0,3,0.5,0)},X,Enum.EasingStyle.Back)tween(T,{
+new(0,N-3-O,0.5,0)or UDim2.new(0,3,0.5,0)},X,Enum.EasingStyle.Quint)tween(T,{
 BackgroundColor3=W and u.AccentDark or u.Muted},X)if V then tween(T,{Size=UDim2.
 fromOffset(O+4,O-2)},0.08)task.delay(0.08,function()tween(T,{Size=UDim2.
-fromOffset(O,O)},0.2,Enum.EasingStyle.Back)end)end end local V=false function U:
+fromOffset(O,O)},0.2,Enum.EasingStyle.Quint)end)end end local V=false function U:
 Set(W,X)W=W==true if W==U.Value then return end U.Value=W render(true)if not V
 then flashStroke(ad)end if not X then safeCall(ab.Callback,W)end end function U:
 Get()return U.Value end render(false)ac.MouseButton1Click:Connect(function()V=
@@ -667,7 +667,7 @@ StrokeHover},0.12)R:CaptureFocus()task.defer(fitChip,false)end)R.FocusLost:
 Connect(function()local ai=tonumber(R.Text)U=false R.Visible=false S.Visible=
 false Q.Visible=true T.Visible=true tween(P,{Color=u.Stroke},0.2)if ai then Z:
 Set(ai)end fitChip(false)end)Y.MouseEnter:Connect(function()if x then return end
-if not _ then tween(X,{Size=UDim2.fromOffset(14,14)},0.15,Enum.EasingStyle.Back)
+if not _ then tween(X,{Size=UDim2.fromOffset(14,14)},0.15,Enum.EasingStyle.Quint)
 end end)Y.MouseLeave:Connect(function()if not _ then tween(X,{Size=UDim2.
 fromOffset(12,12)},0.2)end end)local ai=ag.snap local function getAlpha()if ad-
 ac==0 then return 0 end return(Z.Value-ac)/(ad-ac)end local function moveTo(aj,
@@ -691,7 +691,7 @@ Value=ai(Z.Value)render(0.2,Enum.EasingStyle.Quint)end local function
 setFromScreenX(aj)local ak=V.AbsoluteSize.X if ak<=0 then return end local al=
 math.clamp((aj-V.AbsolutePosition.X)/ak,0,1)Z:Set(ac+(ad-ac)*al)end Y.InputBegan
 :Connect(function(aj)if isPress(aj)and not Z.Locked then _=true tween(X,{Size=
-UDim2.fromOffset(16,16)},0.15,Enum.EasingStyle.Back)setFromScreenX(
+UDim2.fromOffset(16,16)},0.15,Enum.EasingStyle.Quint)setFromScreenX(
 getMousePosition().X)end end)ah:_listen('Changed',function(aj)if _ and isMove(aj
 )then setFromScreenX(getMousePosition().X)end end,Z)ah:_listen('Ended',function(
 aj)if _ and isPress(aj)then _=false tween(X,{Size=UDim2.fromOffset(12,12)},0.2)
@@ -746,8 +746,7 @@ getSelection()if ac then local ap={}for aq,ar in ipairs(ao)do ap[aq]=tostring(ar
 )end Q=#ap>0 and table.concat(ap,', ')or ae else Q=ao~=nil and tostring(ao)or ae
 end N.Text=truncatedSelection()for ap,aq in pairs(U)do local ar=T[ap]==true if
 aq.On~=ar then aq.On=ar tween(aq.Label,{TextColor3=ar and u.Text or u.Muted},0.15)tween(aq.Frame,{BackgroundColor3=ar and u.Surface3 or u.Surface},0.2)if S.Open then tween(aq.Check,{ImageTransparency=ar and 0 or 1},0.15)tween(
-aq.CheckScale,{Scale=ar and 1 or 0.6},ar and 0.3 or 0.15,ar and Enum.EasingStyle
-.Back or Enum.EasingStyle.Quint)end end end end local function 
+aq.CheckScale,{Scale=ar and 1 or 0.6},ar and 0.3 or 0.15,ar and Enum.EasingStyle.Quint or Enum.EasingStyle.Quint)end end end end local function 
 visibleOptionCount()local ao=0 for ap,aq in ipairs(ad)do if matchesSearch(aq)
 then ao+=1 end end return ao end local function applySearch()for ao,ap in pairs(
 U)do ap.Frame.Visible=matchesSearch(ao)end end local function openHeight()local
@@ -811,7 +810,7 @@ PlayerRemoving:Connect(resync)S._listeners=S._listeners or{}table.insert(S.
 _listeners,function()ao:Disconnect()ap:Disconnect()end)end an.Focused:Connect(
 function()tween(_,{ImageColor3=u.Text},0.15)tween(Y,{Color=u.StrokeHover},0.15)
 end)an.FocusLost:Connect(function()tween(_,{ImageColor3=u.Muted},0.2)tween(Y,{
-Color=u.Stroke},0.2)end)an:GetPropertyChangedSignal('Text'):Connect(function()local d=h.SearchDelay or 0.18 local g=(an:GetAttribute('NU_st')or 0)+1 an:SetAttribute('NU_st',g)local function go()V=string.lower(an.Text)applySearch()if S.Open then tween(ah,{Size=UDim2.new(1,0,0,openHeight())},0.2,Enum.EasingStyle.Quint)end end if an.Text==''or d<=0 or h.Animations~=true then go()else task.delay(d,function()if an.Parent and an:GetAttribute('NU_st')==g then go()end end)end end)buildRows()renderSelection()
+Color=u.Stroke},0.2)end)an:GetPropertyChangedSignal('Text'):Connect(function()local d=h.SearchDelay or 0.3 local g=(an:GetAttribute('NU_st')or 0)+1 an:SetAttribute('NU_st',g)local function go()V=string.lower(an.Text)applySearch()if S.Open then tween(ah,{Size=UDim2.new(1,0,0,openHeight())},0.2,Enum.EasingStyle.Quint)end end if an.Text==''or d<=0 or h.Animations~=true then go()else task.delay(d,function()if an.Parent and an:GetAttribute('NU_st')==g then go()end end)end end)buildRows()renderSelection()
 task.defer(fitChip,true)return registerElement(self,ab,S,ah,'Dropdown')end
 function K:Input(aa)if type(aa)=='table'and(aa.MultiLine or aa.Multiline)then
 return self:TextArea(aa)end local ab,ac,ad,ae,af,ah=createRowElement(self,aa,{
@@ -836,7 +835,7 @@ as)+(ao and 8 or 0)au=math.min(au,as+8)setTitleReserve(af,ah,au+20)if aq then al
 .Size=UDim2.fromOffset(au,26)else tween(al,{Size=UDim2.fromOffset(au,26)},0.18)
 end end ac:GetPropertyChangedSignal('AbsoluteSize'):Connect(function()fitBox(
 true)end)an:GetPropertyChangedSignal('Text'):Connect(function()local aq=
-clampLength(an.Text)if aq~=an.Text then an.Text=aq return end fitBox(false)if an:IsFocused()then local d=h.InputDelay or 0.15 local g=(an:GetAttribute('NU_st')or 0)+1 an:SetAttribute('NU_st',g)if d<=0 or h.Animations~=true then safeCall(ab.OnChanged,an.Text)else task.delay(d,function()if an.Parent and an:GetAttribute('NU_st')==g then safeCall(ab.OnChanged,an.Text)end end)end end end)an:GetPropertyChangedSignal('TextBounds'):Connect(function()fitBox(false)end)task.
+clampLength(an.Text)if aq~=an.Text then an.Text=aq return end fitBox(false)if an:IsFocused()then local d=h.InputDelay or 0.25 local g=(an:GetAttribute('NU_st')or 0)+1 an:SetAttribute('NU_st',g)if d<=0 or h.Animations~=true then safeCall(ab.OnChanged,an.Text)else task.delay(d,function()if an.Parent and an:GetAttribute('NU_st')==g then safeCall(ab.OnChanged,an.Text)end end)end end end)an:GetPropertyChangedSignal('TextBounds'):Connect(function()fitBox(false)end)task.
 defer(fitBox,true)an.Focused:Connect(function()ao=true tween(am,{Color=u.
 StrokeHover},0.15)fitBox(false)end)an.FocusLost:Connect(function(aq)ao=false
 tween(am,{Color=u.Stroke},0.15)fitBox(false)if ab.Numeric and not tonumber(an.
@@ -950,9 +949,9 @@ AbsolutePosition.X)/ak.AbsoluteSize.X,0,1)M=1-math.clamp((O.Y-ak.
 AbsolutePosition.Y)/ak.AbsoluteSize.Y,0,1)update(0.04)end local function pickHue
 (O)aw=math.clamp((O.Y-ao.AbsolutePosition.Y)/ao.AbsoluteSize.Y,0,0.999)update(
 0.04)end ak.InputBegan:Connect(function(O)if isPress(O)then N='sv'tween(an,{Size
-=UDim2.fromOffset(14,14)},0.15,Enum.EasingStyle.Back)pickSV(getMousePosition())
+=UDim2.fromOffset(14,14)},0.15,Enum.EasingStyle.Quint)pickSV(getMousePosition())
 end end)ao.InputBegan:Connect(function(O)if isPress(O)then N='hue'tween(ap,{Size
-=UDim2.fromOffset(20,7)},0.15,Enum.EasingStyle.Back)pickHue(getMousePosition())
+=UDim2.fromOffset(20,7)},0.15,Enum.EasingStyle.Quint)pickHue(getMousePosition())
 end end)local O=self.Window O:_listen('Changed',function(P)if not N or not
 isMove(P)then return end local Q=getMousePosition()if N=='sv'then pickSV(Q)else
 pickHue(Q)end end,au)O:_listen('Ended',function(P)if N and isPress(P)then N=nil
@@ -1377,7 +1376,7 @@ BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=0,
 ScrollingDirection=Enum.ScrollingDirection.Y,AutomaticCanvasSize=Enum.
 AutomaticSize.Y,CanvasSize=UDim2.new(),Visible=false,Parent=ao})addPadding(O,10,
 10,4,4)create('UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.
-new(0,4),Parent=O})ai._searchBox=M ai._searchFrame=au ai._searchResults=O M:GetPropertyChangedSignal('Text'):Connect(function()local d=h.SearchDelay or 0.18 local g=(M:GetAttribute('NU_st')or 0)+1 M:SetAttribute('NU_st',g)if M.Text==''or d<=0 or h.Animations~=true then ai:_runSearch(M.Text)else task.delay(d,function()if M.Parent and M:GetAttribute('NU_st')==g then ai:_runSearch(M.Text)end end)end end)end
+new(0,4),Parent=O})ai._searchBox=M ai._searchFrame=au ai._searchResults=O M:GetPropertyChangedSignal('Text'):Connect(function()local d=h.SearchDelay or 0.3 local g=(M:GetAttribute('NU_st')or 0)+1 M:SetAttribute('NU_st',g)if M.Text==''or d<=0 or h.Animations~=true then ai:_runSearch(M.Text)else task.delay(d,function()if M.Parent and M:GetAttribute('NU_st')==g then ai:_runSearch(M.Text)end end)end end)end
 if x then at:SetAttribute(i.ATTR_NO_DRAG,true)end addPadding(at,10,10,4,4)
 create('UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder,HorizontalAlignment=
 Enum.HorizontalAlignment.Right,Padding=UDim.new(0,4),Parent=at})local au=create(
@@ -1605,7 +1604,7 @@ or UDim2.fromScale(0.5,0.5)end local function revealElement(ac,ad,ae)if not ac.
 Visible and not ae then return end ac.Visible=false task.delay(ad,function()if
 not ac.Parent or ac:GetAttribute(i.ATTR_HIDDEN)then return end local af=create(
 'UIScale',{Scale=0.94,Parent=ac})ac.Visible=true tween(af,{Scale=1},0.4,Enum.
-EasingStyle.Back)task.delay(0.4,function()af:Destroy()end)end)end function aa:
+EasingStyle.Quint)task.delay(0.4,function()af:Destroy()end)end)end function aa:
 _revealCards(ac,ad)if ac._revealed then return end ac._revealed=true if
 instantUI()then return end local ae=0 for af,ah in ipairs(ac.List:GetChildren())
 do if ah:IsA('GuiObject')then revealElement(ah,(ad or 0)+ae*0.035)ae+=1 end end
@@ -1617,7 +1616,7 @@ _autoLoaded=true self:LoadConfig(self.ConfigName)end task.delay(1,function()self
 Visible=true if ac then af.Scale=self._fitScale or 1 ad.Position=self:
 _restPosition()self:_fadeIn(0.3)tween(self.BodyStroke,{Transparency=0},0.3)
 tween(ae,{ImageTransparency=0.6},0.3)else ad.Position=self:_restPosition()+UDim2
-.fromOffset(0,24)tween(af,{Scale=self._fitScale or 1},0.5,Enum.EasingStyle.Back)
+.fromOffset(0,24)tween(af,{Scale=self._fitScale or 1},0.5,Enum.EasingStyle.Quint)
 tween(ad,{Position=self:_restPosition()},0.5,Enum.EasingStyle.Quint)self:
 _fadeIn(0.35)tween(self.BodyStroke,{Transparency=0},0.35)tween(ae,{
 ImageTransparency=0.6},0.5)end if instantUI()then for ah,ai in ipairs(self.Tabs)
@@ -1639,7 +1638,7 @@ Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromScale(0.5,
 0.5),Rotation=-14,BackgroundTransparency=1,ImageColor3=logoColor(ac.Icon),
 ImageTransparency=1,ScaleType=Enum.ScaleType.Fit,Parent=ak})setLogo(al,ac.Icon)
 task.delay(0.15,function()tween(al,{Size=UDim2.fromScale(0.85,0.85),Rotation=0},
-0.6,Enum.EasingStyle.Back)tween(al,{ImageTransparency=0},0.4)end)createLabel({
+0.6,Enum.EasingStyle.Quint)tween(al,{ImageTransparency=0},0.4)end)createLabel({
 Position=UDim2.fromOffset(84,30),Size=UDim2.new(1,-104,0,22),Text=ac.
 LoadingTitle or ac.Title or i.LIB_NAME,TextSize=20,Parent=ae})local am=
 createLabel({Position=UDim2.fromOffset(84,52),Size=UDim2.new(1,-104,0,16),Text=
@@ -1654,7 +1653,7 @@ fromScale(-0.4,0),Size=UDim2.fromScale(0.4,1),BackgroundColor3=Color3.new(1,1,1)
 'UIGradient',{Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),
 NumberSequenceKeypoint.new(0.5,0),NumberSequenceKeypoint.new(1,1)}),Parent=ap})
 tween(ae,{GroupTransparency=0,Position=UDim2.fromScale(0.5,0.5)},0.4,Enum.
-EasingStyle.Quint)tween(ai,{Scale=1},0.5,Enum.EasingStyle.Back)tween(aj,{
+EasingStyle.Quint)tween(ai,{Scale=1},0.5,Enum.EasingStyle.Quint)tween(aj,{
 ImageTransparency=0.6},0.4)local aq=a:Create(ap,TweenInfo.new(1.1,Enum.
 EasingStyle.Sine,Enum.EasingDirection.InOut,-1),{Position=UDim2.fromScale(1,0)})
 aq:Play()tween(ao,{Size=UDim2.fromScale(0.85,1)},ad*0.8,Enum.EasingStyle.Quart)
@@ -2262,7 +2261,7 @@ CloseOnBackdrop~=false if av.Dismissable then ah.MouseButton1Click:Connect(av.
 Cancel)end self._dialog=av tween(ah,{BackgroundTransparency=0.45},0.25)tween(ai,
 {BackgroundTransparency=0,Position=UDim2.fromScale(0.5,0.5)},0.3,Enum.
 EasingStyle.Quint)tween(aj,{Transparency=0},0.25)tween(ak,{Scale=1},0.4,Enum.
-EasingStyle.Back)for az,aA in ipairs(al)do tween(aA[1],{[aA[2] ]=aA[3]},0.25)end
+EasingStyle.Quint)for az,aA in ipairs(al)do tween(aA[1],{[aA[2] ]=aA[3]},0.25)end
 return av end function aa:Prompt(ad)local ae=normalizeOptions(ad,{Text='Content'
 ,Message='Content',PlaceholderText='Placeholder'})return self:Dialog({Title=ae.
 Title or'Enter a value',Content=ae.Content,Icon=ae.Icon,OnCancel=ae.OnCancel,
@@ -2284,7 +2283,7 @@ if self.Minimized then self:Minimize(false)if ad~=false then return end end if
 ad==nil then ad=not self.Open end if ad==self.Open then return end self.Open=ad
 self:_hideTooltip()for ae,af in ipairs(self._events[ad and'Open'or'Close'])do
 task.spawn(safeCall,af)end if ad then self.Root.Visible=true tween(self.Scale,{
-Scale=self._fitScale or 1},0.4,Enum.EasingStyle.Back)self:_fadeIn(0.25)tween(
+Scale=self._fitScale or 1},0.4,Enum.EasingStyle.Quint)self:_fadeIn(0.25)tween(
 self.BodyStroke,{Transparency=0},0.25)tween(self.Shadow,{ImageTransparency=0.6},
 0.3)else tween(self.Scale,{Scale=(self._fitScale or 1)*0.94},0.2,Enum.
 EasingStyle.Quint)self:_fadeOut(0.16)tween(self.BodyStroke,{Transparency=1},0.12
@@ -2889,7 +2888,7 @@ and u.Accent or u.Stroke},0.15)end local function press()if am and type(am.Set)
 =='function'then if not am.Locked then am:Set(not am:Get())end else
 runProtected(('on-screen button "%s"'):format(tostring(al.Title or'Button')),al.
 Callback)end renderState()local at=create('UIScale',{Scale=0.94,Parent=ao})
-tween(at,{Scale=1},0.2,Enum.EasingStyle.Back)task.delay(0.21,function()at:
+tween(at,{Scale=1},0.2,Enum.EasingStyle.Quint)task.delay(0.21,function()at:
 Destroy()end)end self:_makeDraggable(ao,press)table.insert(self._overlays,ao)
 table.insert(self._floating,as)if am then task.spawn(function()local at while ao
 .Parent and not am._destroyed do local au=am:Get()==true if au~=at then at=au
@@ -4494,7 +4493,7 @@ function V.press(btn,depth)
   btn.MouseButton1Down:Connect(function()
     tw(sc,{Scale=depth or 0.97},0.08,Enum.EasingStyle.Quad)
   end)
-  local function release() tw(sc,{Scale=1},0.35,Enum.EasingStyle.Back) end
+  local function release() tw(sc,{Scale=1},0.35,Enum.EasingStyle.Quint) end
   btn.MouseButton1Up:Connect(release)
   btn.MouseLeave:Connect(release)
 end
@@ -4528,8 +4527,8 @@ function aa:SelectTab(...)
     local t=self.CurrentTab
     if t and t._icon and h.Animations==true then
       local sc=t._icon:FindFirstChild('NU_pop') or mk('UIScale',{Name='NU_pop'},t._icon)
-      sc.Scale=0.6
-      tw(sc,{Scale=1},0.45,Enum.EasingStyle.Back)
+      sc.Scale=0.85
+      tw(sc,{Scale=1},0.3,Enum.EasingStyle.Quint)
     end
   end)
   return r
@@ -4712,7 +4711,7 @@ function K:Section(...)
             if h.Animations==true then
               local sc=mk('UIScale',{Scale=0.94},c)
               task.delay(delay,function()
-                tw(sc,{Scale=1},0.35,Enum.EasingStyle.Back)
+                tw(sc,{Scale=1},0.35,Enum.EasingStyle.Quint)
                 task.delay(0.4,function() if sc.Parent then sc:Destroy() end end)
               end)
               delay=delay+0.025
@@ -4729,10 +4728,10 @@ function K:Section(...)
     end)
     btn.MouseLeave:Connect(function()
       tint(open and u.Muted or u.Accent,0.2)
-      tw(chipScale,{Scale=1},0.3,Enum.EasingStyle.Back)
+      tw(chipScale,{Scale=1},0.3,Enum.EasingStyle.Quint)
     end)
     btn.MouseButton1Down:Connect(function() tw(chipScale,{Scale=0.85},0.08,Enum.EasingStyle.Quad) end)
-    btn.MouseButton1Up:Connect(function() tw(chipScale,{Scale=1},0.35,Enum.EasingStyle.Back) end)
+    btn.MouseButton1Up:Connect(function() tw(chipScale,{Scale=1},0.35,Enum.EasingStyle.Quint) end)
     el.SetOpen=function(_,state) set(state~=false) end
     el.Toggle=function() set(not open) end
   end)
@@ -4780,7 +4779,7 @@ function aa:Minimize(m)
   else
     origMin(self,false)
     scale.Scale=fit*0.92
-    tw(scale,{Scale=fit},0.4,Enum.EasingStyle.Back)
+    tw(scale,{Scale=fit},0.4,Enum.EasingStyle.Quint)
     self:_fadeIn(0.25)
   end
 end
@@ -4823,7 +4822,7 @@ function K:Keybind(...)
         t1:Play() t2:Play()
       else
         sc.Scale=1.2
-        tw(sc,{Scale=1},0.45,Enum.EasingStyle.Back)
+        tw(sc,{Scale=1},0.45,Enum.EasingStyle.Quint)
       end
     end)
     chip.Destroying:Connect(stopPulse)
@@ -5004,7 +5003,7 @@ function V.layoutHeader(win)
     local ph=h.PillHeight or 13
     local pillY=math.max(ly+ln-ph-2,ly+19)+(h.PillYOffset or 0)
     win._titleLabel.Position=UDim2.fromOffset(x,ly-1)
-    pill.Position=UDim2.fromOffset(x,pillY)
+    pill.Position=UDim2.fromOffset(x+(h.PillXOffset or 2),pillY)
   else
     win._titleLabel.Position=UDim2.fromOffset(x,16)
     if win._subtitleLabel then win._subtitleLabel.Position=UDim2.fromOffset(x,36) end
@@ -5045,7 +5044,7 @@ function V.dialog(backdrop)
           local sc=b:FindFirstChild('NU_press')
           if sc then
             b.MouseEnter:Connect(function() V.tw(sc,{Scale=1.04},0.15,Enum.EasingStyle.Quad) end)
-            b.MouseLeave:Connect(function() V.tw(sc,{Scale=1},0.3,Enum.EasingStyle.Back) end)
+            b.MouseLeave:Connect(function() V.tw(sc,{Scale=1},0.3,Enum.EasingStyle.Quint) end)
           end
         end
       end
@@ -5058,6 +5057,92 @@ function V.watchDialogs(win)
     if c:IsA('TextButton') and c.ZIndex==40 then task.defer(V.dialog,c) end
   end)
 end
+end)()
+
+;(function()
+local V=h._visual
+local tw=V.tw
+
+-- typing across the UI: tab names type in once the window is open, page titles and descriptions type in on every tab switch
+local origTab2=aa.Tab
+function aa:Tab(...)
+  local t=origTab2(self,...)
+  pcall(function()
+    local lbl=t and t._label
+    if not lbl or h.Animations~=true then return end
+    local idx=#(self.Tabs or {})
+    lbl.MaxVisibleGraphemes=0
+    task.spawn(function()
+      local waited=0
+      while not self._introDone and not self._destroyed and waited<8 do task.wait(0.1) waited=waited+0.1 end
+      if self._destroyed or not lbl.Parent then return end
+      task.wait(0.05*idx)
+      V.type(lbl,lbl.Text,0.025)
+    end)
+  end)
+  return t
+end
+
+function V.typePage(list)
+  local n=0
+  for _,d in ipairs(list:GetDescendants()) do
+    if d:IsA('TextLabel') and (d.Name=='Title' or d.Name=='Desc') and d.Text~='' and d.Visible then
+      n=n+1
+      if n>60 then break end
+      local len=utf8.len(d.Text) or #d.Text
+      V.type(d,d.Text,math.clamp(0.4/math.max(len,1),0.004,0.02))
+    end
+  end
+end
+local origSel3=aa.SelectTab
+function aa:SelectTab(...)
+  local r=origSel3(self,...)
+  pcall(function()
+    local t=self.CurrentTab
+    if t and t.List and h.Animations==true then V.typePage(t.List) end
+  end)
+  return r
+end
+
+-- closing: the window visibly shrinks and fades, and is only torn down after the animation
+local origWinDestroy=aa.Destroy
+local CLOSE_TIME=0.45
+local function closeVisual(win)
+  if win._closing then return end
+  win._closing=true
+  pcall(function()
+    tw(win.Scale,{Scale=(win._fitScale or 1)*0.9},CLOSE_TIME,Enum.EasingStyle.Quint)
+    win:_fadeOut(CLOSE_TIME)
+    tw(win.BodyStroke,{Transparency=1},CLOSE_TIME*0.8)
+    tw(win.Shadow,{ImageTransparency=1},CLOSE_TIME)
+  end)
+end
+function aa:Destroy(...)
+  if h.Animations~=true or self._destroyed or self._closeDone then
+    return origWinDestroy(self,...)
+  end
+  closeVisual(self)
+  local args=table.pack(...)
+  task.delay(CLOSE_TIME+0.03,function()
+    self._closeDone=true
+    origWinDestroy(self,table.unpack(args,1,args.n))
+  end)
+end
+local origHubDestroy=h.Destroy
+function h.Destroy(...)
+  if h.Animations~=true or h._closing or #h.Windows==0 then
+    return origHubDestroy(...)
+  end
+  h._closing=true
+  local args=table.pack(...)
+  for _,win in ipairs(table.clone(h.Windows)) do closeVisual(win) end
+  task.delay(CLOSE_TIME+0.03,function()
+    for _,win in ipairs(table.clone(h.Windows)) do win._closeDone=true end
+    h._closing=nil
+    origHubDestroy(table.unpack(args,1,args.n))
+  end)
+end
+h.Unload=h.Destroy
 end)()
 
 return h
