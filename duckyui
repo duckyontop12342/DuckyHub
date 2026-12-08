@@ -4604,4 +4604,84 @@ local mk=V.mk
 function V.top(win) end
 end)()
 
+;(function()
+local V=h._visual
+local tw,mk=V.tw,V.mk
+local _setIcon=setIcon
+local origSection=K.Section
+if type(origSection)~='function' then return end
+
+-- collapsible section headers inside tabs: click the header (or its arrow) to fold the elements below it
+function K:Section(...)
+  local el=origSection(self,...)
+  pcall(function()
+    local N=el and el._frame
+    local list=self.List
+    if not N or not list or N:GetAttribute('NU_section') then return end
+    N:SetAttribute('NU_section',true)
+    local open=true
+    local arrow
+    if _setIcon then
+      arrow=mk('ImageLabel',{
+        AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-6,0,20),Size=UDim2.fromOffset(14,14),
+        BackgroundTransparency=1,ImageColor3=u.Muted,ScaleType=Enum.ScaleType.Fit},N)
+      if not _setIcon(arrow,'chevron-down') then arrow:Destroy() arrow=nil end
+    end
+    if not arrow then
+      arrow=mk('TextLabel',{
+        AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-6,0,20),Size=UDim2.fromOffset(14,14),
+        BackgroundTransparency=1,Text='v',TextSize=12,TextColor3=u.Muted,FontFace=w.Bold},N)
+    end
+    local btn=mk('TextButton',{
+      Name='NU_sectionBtn',Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Text='',
+      AutoButtonColor=false,ZIndex=5},N)
+    local function members()
+      local out,seen={},false
+      local kids={}
+      for _,c in ipairs(list:GetChildren()) do
+        if c:IsA('GuiObject') then table.insert(kids,c) end
+      end
+      table.sort(kids,function(x1,y1) return x1.LayoutOrder<y1.LayoutOrder end)
+      for _,c in ipairs(kids) do
+        if c==N then seen=true
+        elseif seen then
+          if c:GetAttribute('NU_section') then break end
+          table.insert(out,c)
+        end
+      end
+      return out
+    end
+    local function set(state)
+      open=state
+      tw(arrow,{Rotation=open and 0 or -90,ImageColor3=open and u.Muted or u.Accent},0.3,Enum.EasingStyle.Back)
+      pcall(function() tw(arrow,{TextColor3=open and u.Muted or u.Accent},0.2) end)
+      local delay=0
+      for _,c in ipairs(members()) do
+        if open then
+          if c:GetAttribute(i.ATTR_HIDDEN)~=true then
+            c.Visible=true
+            if h.Animations==true then
+              local sc=mk('UIScale',{Scale=0.94},c)
+              task.delay(delay,function()
+                tw(sc,{Scale=1},0.35,Enum.EasingStyle.Back)
+                task.delay(0.4,function() if sc.Parent then sc:Destroy() end end)
+              end)
+              delay=delay+0.025
+            end
+          end
+        else
+          c.Visible=false
+        end
+      end
+    end
+    btn.MouseButton1Click:Connect(function() set(not open) end)
+    btn.MouseEnter:Connect(function() tw(arrow,{ImageColor3=u.Text},0.15) end)
+    btn.MouseLeave:Connect(function() tw(arrow,{ImageColor3=open and u.Muted or u.Accent},0.2) end)
+    el.SetOpen=function(_,state) set(state~=false) end
+    el.Toggle=function() set(not open) end
+  end)
+  return el
+end
+end)()
+
 return h
