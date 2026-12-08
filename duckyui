@@ -4452,6 +4452,7 @@ local function decorate(win)
   if not win or type(win)~='table' then return end
   pcall(card,win)
   pcall(V.strokes,win.Gui)
+  pcall(V.pressAll,win.Gui)
   pcall(V.pill,win)
   pcall(function() if win._titleLabel then V.type(win._titleLabel,win._titleLabel.Text,0.03) end end)
   pcall(function() if win._subtitleLabel then V.type(win._subtitleLabel,win._subtitleLabel.Text,0.02) end end)
@@ -4480,6 +4481,60 @@ for _,nm in ipairs({'Window','CreateWindow'}) do
       return win
     end
   end
+end
+end)()
+
+;(function()
+local V=h._visual
+local tw,mk=V.tw,V.mk
+-- press animation: squish on mouse down, springy return on release
+function V.press(btn,depth)
+  if not btn or btn:GetAttribute('NU_press') then return end
+  if btn:FindFirstChildOfClass('UIScale') then return end
+  btn:SetAttribute('NU_press',true)
+  local sc=mk('UIScale',{Name='NU_press',Scale=1},btn)
+  btn.MouseButton1Down:Connect(function()
+    tw(sc,{Scale=depth or 0.97},0.08,Enum.EasingStyle.Quad)
+  end)
+  local function release() tw(sc,{Scale=1},0.35,Enum.EasingStyle.Back) end
+  btn.MouseButton1Up:Connect(release)
+  btn.MouseLeave:Connect(release)
+end
+local SKIP={Dismiss=true,Profile=true}
+function V.pressAll(root)
+  if not root then return end
+  local function one(d)
+    if not d:IsA('TextButton') or SKIP[d.Name] then return end
+    local s=d.AbsoluteSize
+    if s.X>=100 and s.Y>=28 then V.press(d,0.975) end
+  end
+  for _,d in ipairs(root:GetDescendants()) do pcall(one,d) end
+  root.DescendantAdded:Connect(function(d)
+    task.delay(0.1,function() pcall(one,d) end)
+  end)
+end
+
+-- tabs: deeper squish on the tab button, icon pops when the tab is selected
+local origTab=aa.Tab
+function aa:Tab(...)
+  local t=origTab(self,...)
+  pcall(function()
+    if t and t._button then V.press(t._button,0.95) end
+  end)
+  return t
+end
+local origSel2=aa.SelectTab
+function aa:SelectTab(...)
+  local r=origSel2(self,...)
+  pcall(function()
+    local t=self.CurrentTab
+    if t and t._icon and h.Animations==true then
+      local sc=t._icon:FindFirstChild('NU_pop') or mk('UIScale',{Name='NU_pop'},t._icon)
+      sc.Scale=0.6
+      tw(sc,{Scale=1},0.45,Enum.EasingStyle.Back)
+    end
+  end)
+  return r
 end
 end)()
 
