@@ -3005,10 +3005,9 @@ function h:SetAnimations(aj)h.Animations=aj==true end function aa:RequestClose()
 if self._destroyed then return end if self._closeAction=='Hide'then self:Toggle(
 false)return end if not self._confirmClose then h:Destroy()return end if self.
 Minimized then self:Minimize(false)end if not self.Open then self:Toggle(true)
-end self:Dialog({Title='Unload '..tostring(self._titleLabel.Text~=''and self.
-_titleLabel.Text or i.LIB_NAME)..'?',Content=
-[[This closes the menu and turns off everything it was running. Run the script again to bring it back.]]
-,Icon='power',Buttons={{Title='Cancel'},{Title='Unload',Variant='Primary',
+end self:Dialog({Title='Close '..tostring(self._titleLabel.Text~=''and self.
+_titleLabel.Text or i.LIB_NAME)..'?',Content=[[Every feature you switched on will be turned off. Run the script again whenever you want the hub back.]]
+,Icon='power',Buttons={{Title='Keep open'},{Title='Close hub',Variant='Primary',
 Callback=function()task.defer(function()h:Destroy()end)end}}})end function aa:
 SetMinimizedBar(aj)if type(aj)~='table'then return end self._miniOptions=self.
 _miniOptions or{}for ak,al in pairs(aj)do self._miniOptions[ak]=al end if aj.
@@ -4448,6 +4447,7 @@ local function decorate(win,opts)
   pcall(card,win)
   pcall(V.strokes,win.Gui)
   pcall(V.pressAll,win.Gui)
+  pcall(V.watchDialogs,win)
   pcall(V.top,win)
   pcall(V.pill,win)
   pcall(function() if win._titleLabel then V.type(win._titleLabel,win._titleLabel.Text,0.03) end end)
@@ -4604,7 +4604,7 @@ function V.top(win)
     if not sub or sub:GetAttribute('NU_pill') or sub.Text=='' then return end
     sub:SetAttribute('NU_pill',true)
     local pill=mk('Frame',{
-      Name='NU_versionPill',Position=sub.Position,Size=UDim2.fromOffset(0,15),
+      Name='NU_versionPill',Position=sub.Position,Size=UDim2.fromOffset(0,h.PillHeight or 13),
       AutomaticSize=Enum.AutomaticSize.X,BackgroundColor3=u.Surface3,BorderSizePixel=0},sub.Parent)
     mk('UICorner',{CornerRadius=UDim.new(1,0)},pill)
     mk('UIPadding',{PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,9)},pill)
@@ -4628,8 +4628,8 @@ function V.top(win)
     sub.LayoutOrder=2
     sub.Position=UDim2.new()
     sub.AutomaticSize=Enum.AutomaticSize.X
-    sub.Size=UDim2.fromOffset(0,15)
-    sub.TextSize=11
+    sub.Size=UDim2.fromOffset(0,h.PillHeight or 13)
+    sub.TextSize=10
     sub.TextXAlignment=Enum.TextXAlignment.Left
     sub.TextYAlignment=Enum.TextYAlignment.Center
     sub.TextTruncate=Enum.TextTruncate.None
@@ -4874,8 +4874,11 @@ if type(origSlider)=='function' then
       if not card then return end
       for _,track in ipairs(childFrames(card)) do
         if track.Size.Y.Offset==5 then
-          -- clearly visible bar: lighter track colour, no inner shadow, one pixel taller
+          -- track: faint but visible, no inner shadow, one pixel taller
           track.BackgroundColor3=u.StrokeHover
+          track.BackgroundTransparency=0.45
+          -- gradient runs the opposite way to the fill (bright on the left, fading to the right)
+          mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(150,150,158)),Rotation=0},track)
           track.Size=UDim2.new(track.Size.X.Scale,track.Size.X.Offset,0,6)
           track.Position=UDim2.new(track.Position.X.Scale,track.Position.X.Offset,track.Position.Y.Scale,track.Position.Y.Offset-1)
           local shade=track:FindFirstChild('InnerShadow')
@@ -4998,7 +5001,8 @@ function V.layoutHeader(win)
   local x=win._logoX or win._titleLabel.Position.X.Offset
   local pill=win._subPill
   if pill then
-    local pillY=math.max(ly+ln-15,ly+19)
+    local ph=h.PillHeight or 13
+    local pillY=math.max(ly+ln-ph-2,ly+19)+(h.PillYOffset or 0)
     win._titleLabel.Position=UDim2.fromOffset(x,ly-1)
     pill.Position=UDim2.fromOffset(x,pillY)
   else
@@ -5010,6 +5014,49 @@ function aa:SetLogoSize(n) V.logoSize(self,n) end
 function aa:SetLogo(src)
   src=V.resolveLogo(src)
   if self._logo then pcall(function() self:SetIcon(src) end) end
+end
+end)()
+
+;(function()
+local V=h._visual
+local mk=V.mk
+-- dialogs (close confirmation, etc.): gradient card, typed text, pressable buttons with hover lift
+function V.dialog(backdrop)
+  pcall(function()
+    local card
+    for _,c in ipairs(backdrop:GetChildren()) do if c:IsA('TextButton') then card=c break end end
+    if not card or card:GetAttribute('NU_dialog') then return end
+    card:SetAttribute('NU_dialog',true)
+    mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(190,190,198)),Rotation=90},card)
+    for _,l in ipairs(card:GetChildren()) do
+      if l:IsA('TextLabel') then
+        if l.TextWrapped then V.type(l,l.Text,0.006)
+        elseif l.TextSize==15 then l.TextSize=16 V.type(l,l.Text,0.02) end
+      end
+    end
+    local row=card:FindFirstChild('ButtonRow')
+    if row then
+      for _,b in ipairs(row:GetChildren()) do
+        if b:IsA('TextButton') then
+          V.press(b,0.94)
+          if b.BackgroundColor3==u.Accent then
+            mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(195,195,202)),Rotation=90},b)
+          end
+          local sc=b:FindFirstChild('NU_press')
+          if sc then
+            b.MouseEnter:Connect(function() V.tw(sc,{Scale=1.04},0.15,Enum.EasingStyle.Quad) end)
+            b.MouseLeave:Connect(function() V.tw(sc,{Scale=1},0.3,Enum.EasingStyle.Back) end)
+          end
+        end
+      end
+    end
+  end)
+end
+function V.watchDialogs(win)
+  if not win.Body then return end
+  win.Body.ChildAdded:Connect(function(c)
+    if c:IsA('TextButton') and c.ZIndex==40 then task.defer(V.dialog,c) end
+  end)
 end
 end)()
 
