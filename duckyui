@@ -2442,7 +2442,7 @@ ae.Layout=ah ae.Holder.AnchorPoint=ah.Anchor ae.Holder.Position=ah.Position ae.
 ListLayout.VerticalAlignment=ah.Bottom and Enum.VerticalAlignment.Bottom or Enum
 .VerticalAlignment.Top end A=function(ae,af,ah,ai)local aj=create('Frame',{Name=
 'Notifications',Size=UDim2.new(0,i.NOTIFY_WIDTH,1,-32),BackgroundTransparency=1,
-ZIndex=80,Parent=ae})local ak=create('UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8),Parent=aj})if x then create('UIScale',{Scale=
+ZIndex=80,Parent=ae})local ak=create('UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,-8),Parent=aj})if x then create('UIScale',{Scale=
 0.85,Parent=aj})end local al={Holder=aj,ListLayout=ak,Toasts={},Order=0,
 MaxNotifications=math.clamp(math.floor(tonumber(ah)or 4),1,10)}local function 
 fit()local am=ae.AbsoluteSize if am.X>0 then local an=(al.Layout and al.Layout.
@@ -2452,7 +2452,7 @@ Position.Y.Offset or 16)aj.Size=UDim2.new(0,math.min(i.NOTIFY_WIDTH,am.X-24),1,-
 end local function toastKey(ae)return tostring(ae.Title)..'\0'..tostring(ae.
 Content)..'\0'..tostring(ae.Type)end local function showToast(ae,af)local ah=
 normalizeOptions(af,{Text='Content',Message='Content',Image='Icon'})local ai=ah.
-Type=='Loading'if not ai and ah.Merge~=false then local aj=toastKey(ah)for ak,al
+Type=='Loading'if not ai and ah.Merge==true then local aj=toastKey(ah)for ak,al
 in ipairs(ae.Toasts)do if al._key==aj and not al._dismissed then al:_bump()
 return al end end end local aj={_key=toastKey(ah)}ae.Order+=1 local ak=ae.Layout
 local al=ak.Side~=0 and ak.Side*(i.NOTIFY_WIDTH+24)or 0 local am=ak.Side==0 and(
