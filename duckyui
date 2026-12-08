@@ -681,7 +681,7 @@ EasingStyle.Quint)end end)Q.Text=ag.format(Z.Value)..af end local function
 pulseKnob()tween(X,{Size=UDim2.fromOffset(14,12)},0.08)task.delay(0.1,function()
 tween(X,{Size=UDim2.fromOffset(12,12)},0.25,Enum.EasingStyle.Quint)end)end
 function Z:Set(aj,ak)aj=ai(tonumber(aj)or ac)if aj==Z.Value then return end
-local al=getAlpha()Z.Value=aj if _ then render(0.05)else renderWithNudge(al)
+local al=getAlpha()Z.Value=aj if _ then render(h.SliderDelay or 0.16,Enum.EasingStyle.Quint)else renderWithNudge(al)
 pulseKnob()flashStroke(N)end if not ak then safeCall(ab.Callback,aj)end end
 function Z:Get()return Z.Value end function Z:SetMin(aj)return Z:SetRange(aj,ad)
 end function Z:SetMax(aj)return Z:SetRange(ac,aj)end function Z:SetRange(aj,ak,
@@ -811,9 +811,7 @@ PlayerRemoving:Connect(resync)S._listeners=S._listeners or{}table.insert(S.
 _listeners,function()ao:Disconnect()ap:Disconnect()end)end an.Focused:Connect(
 function()tween(_,{ImageColor3=u.Text},0.15)tween(Y,{Color=u.StrokeHover},0.15)
 end)an.FocusLost:Connect(function()tween(_,{ImageColor3=u.Muted},0.2)tween(Y,{
-Color=u.Stroke},0.2)end)an:GetPropertyChangedSignal('Text'):Connect(function()V=
-string.lower(an.Text)applySearch()if S.Open then tween(ah,{Size=UDim2.new(1,0,0,
-openHeight())},0.2,Enum.EasingStyle.Quint)end end)buildRows()renderSelection()
+Color=u.Stroke},0.2)end)an:GetPropertyChangedSignal('Text'):Connect(function()local d=h.SearchDelay or 0.18 local g=(an:GetAttribute('NU_st')or 0)+1 an:SetAttribute('NU_st',g)local function go()V=string.lower(an.Text)applySearch()if S.Open then tween(ah,{Size=UDim2.new(1,0,0,openHeight())},0.2,Enum.EasingStyle.Quint)end end if an.Text==''or d<=0 or h.Animations~=true then go()else task.delay(d,function()if an.Parent and an:GetAttribute('NU_st')==g then go()end end)end end)buildRows()renderSelection()
 task.defer(fitChip,true)return registerElement(self,ab,S,ah,'Dropdown')end
 function K:Input(aa)if type(aa)=='table'and(aa.MultiLine or aa.Multiline)then
 return self:TextArea(aa)end local ab,ac,ad,ae,af,ah=createRowElement(self,aa,{
@@ -838,9 +836,7 @@ as)+(ao and 8 or 0)au=math.min(au,as+8)setTitleReserve(af,ah,au+20)if aq then al
 .Size=UDim2.fromOffset(au,26)else tween(al,{Size=UDim2.fromOffset(au,26)},0.18)
 end end ac:GetPropertyChangedSignal('AbsoluteSize'):Connect(function()fitBox(
 true)end)an:GetPropertyChangedSignal('Text'):Connect(function()local aq=
-clampLength(an.Text)if aq~=an.Text then an.Text=aq return end fitBox(false)if an
-:IsFocused()then safeCall(ab.OnChanged,an.Text)end end)an:
-GetPropertyChangedSignal('TextBounds'):Connect(function()fitBox(false)end)task.
+clampLength(an.Text)if aq~=an.Text then an.Text=aq return end fitBox(false)if an:IsFocused()then local d=h.InputDelay or 0.15 local g=(an:GetAttribute('NU_st')or 0)+1 an:SetAttribute('NU_st',g)if d<=0 or h.Animations~=true then safeCall(ab.OnChanged,an.Text)else task.delay(d,function()if an.Parent and an:GetAttribute('NU_st')==g then safeCall(ab.OnChanged,an.Text)end end)end end end)an:GetPropertyChangedSignal('TextBounds'):Connect(function()fitBox(false)end)task.
 defer(fitBox,true)an.Focused:Connect(function()ao=true tween(am,{Color=u.
 StrokeHover},0.15)fitBox(false)end)an.FocusLost:Connect(function(aq)ao=false
 tween(am,{Color=u.Stroke},0.15)fitBox(false)if ab.Numeric and not tonumber(an.
@@ -1381,8 +1377,7 @@ BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=0,
 ScrollingDirection=Enum.ScrollingDirection.Y,AutomaticCanvasSize=Enum.
 AutomaticSize.Y,CanvasSize=UDim2.new(),Visible=false,Parent=ao})addPadding(O,10,
 10,4,4)create('UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.
-new(0,4),Parent=O})ai._searchBox=M ai._searchFrame=au ai._searchResults=O M:
-GetPropertyChangedSignal('Text'):Connect(function()ai:_runSearch(M.Text)end)end
+new(0,4),Parent=O})ai._searchBox=M ai._searchFrame=au ai._searchResults=O M:GetPropertyChangedSignal('Text'):Connect(function()local d=h.SearchDelay or 0.18 local g=(M:GetAttribute('NU_st')or 0)+1 M:SetAttribute('NU_st',g)if M.Text==''or d<=0 or h.Animations~=true then ai:_runSearch(M.Text)else task.delay(d,function()if M.Parent and M:GetAttribute('NU_st')==g then ai:_runSearch(M.Text)end end)end end)end
 if x then at:SetAttribute(i.ATTR_NO_DRAG,true)end addPadding(at,10,10,4,4)
 create('UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder,HorizontalAlignment=
 Enum.HorizontalAlignment.Right,Padding=UDim.new(0,4),Parent=at})local au=create(
@@ -2441,7 +2436,7 @@ ae.Layout=ah ae.Holder.AnchorPoint=ah.Anchor ae.Holder.Position=ah.Position ae.
 ListLayout.VerticalAlignment=ah.Bottom and Enum.VerticalAlignment.Bottom or Enum
 .VerticalAlignment.Top end A=function(ae,af,ah,ai)local aj=create('Frame',{Name=
 'Notifications',Size=UDim2.new(0,i.NOTIFY_WIDTH,1,-32),BackgroundTransparency=1,
-ZIndex=80,Parent=ae})local ak=create('UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,-8),Parent=aj})if x then create('UIScale',{Scale=
+ZIndex=80,Parent=ae})local ak=create('UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,10),Parent=aj})if x then create('UIScale',{Scale=
 0.85,Parent=aj})end local al={Holder=aj,ListLayout=ak,Toasts={},Order=0,
 MaxNotifications=math.clamp(math.floor(tonumber(ah)or 4),1,10)}local function 
 fit()local am=ae.AbsoluteSize if am.X>0 then local an=(al.Layout and al.Layout.
@@ -4609,7 +4604,7 @@ function V.top(win)
     if not sub or sub:GetAttribute('NU_pill') or sub.Text=='' then return end
     sub:SetAttribute('NU_pill',true)
     local pill=mk('Frame',{
-      Name='NU_versionPill',Position=sub.Position,Size=UDim2.fromOffset(0,17),
+      Name='NU_versionPill',Position=UDim2.fromOffset(sub.Position.X.Offset,39),Size=UDim2.fromOffset(0,17),
       AutomaticSize=Enum.AutomaticSize.X,BackgroundColor3=u.Surface3,BorderSizePixel=0},sub.Parent)
     mk('UICorner',{CornerRadius=UDim.new(1,0)},pill)
     mk('UIPadding',{PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,9)},pill)
@@ -4618,10 +4613,15 @@ function V.top(win)
       HorizontalAlignment=Enum.HorizontalAlignment.Left,SortOrder=Enum.SortOrder.LayoutOrder,
       Padding=UDim.new(0,5)},pill)
     mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(165,165,172)),Rotation=90},pill)
-    local st=mk('UIStroke',{Color=Color3.fromRGB(255,255,255),Thickness=1,Transparency=0.15},pill)
-    mk('UIGradient',{
+    local st=mk('UIStroke',{Color=Color3.fromRGB(255,255,255),Thickness=1,Transparency=0.5},pill)
+    local sg=mk('UIGradient',{
       Color=ColorSequence.new(u.Accent,Color3.fromRGB(120,120,130)),
       Transparency=NumberSequence.new(0,0.5),Rotation=0},st)
+    if h.Animations==true then
+      a:Create(sg,TweenInfo.new(6,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1,false),{Rotation=360}):Play()
+    end
+    -- a little more air between the title and the pill
+    if win._titleLabel then win._titleLabel.Position=UDim2.fromOffset(win._titleLabel.Position.X.Offset,13) end
     local dot=mk('Frame',{
       Size=UDim2.fromOffset(5,5),BackgroundColor3=u.Accent,BorderSizePixel=0,LayoutOrder=1},pill)
     mk('UICorner',{CornerRadius=UDim.new(1,0)},dot)
@@ -4744,13 +4744,8 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
--- minimize / restore: the window collapses into the mini bar and expands back out of it
+-- minimize / restore: same feel as the window's own open/close, plus the mini bar sliding in
 local origMin=aa.Minimize
-local SHRINK=0.28
-local function center(g) return g.AbsolutePosition+g.AbsoluteSize*g.AnchorPoint end
-local function shifted(pos,d)
-  return UDim2.new(pos.X.Scale,pos.X.Offset+d.X,pos.Y.Scale,pos.Y.Offset+d.Y)
-end
 function aa:Minimize(m)
   if m==nil then m=not self.Minimized end
   m=m==true
@@ -4758,63 +4753,36 @@ function aa:Minimize(m)
      or m==(self.Minimized==true) or (m and not self.Open) then
     return origMin(self,m)
   end
-  local root,scale,fit=self.Root,self.Scale,(self._fitScale or 1)
-  self._minAnim=true
+  local scale,fit=self.Scale,(self._fitScale or 1)
   if m then
-    local home=root.Position
-    local rc=center(root)
-    -- the bar is placed at the window's top-left corner, so aim for the middle of that spot
-    local bar=self._miniBarFrame
-    local bw=(bar and bar.AbsoluteSize.X>0) and bar.AbsoluteSize.X or 170
-    local rootTL=root.AbsolutePosition
-    local target=rootTL+Vector2.new(math.max(bw/2,60),25)
-    local d=target-rc
-    local info=TweenInfo.new(0.34,Enum.EasingStyle.Quart,Enum.EasingDirection.InOut)
-    a:Create(root,info,{Position=shifted(home,d)}):Play()
-    a:Create(scale,info,{Scale=fit*SHRINK}):Play()
-    task.delay(0.1,function() if not self._destroyed then self:_fadeOut(0.3) end end)
-    tw(self.BodyStroke,{Transparency=1},0.22)
-    tw(self.Shadow,{ImageTransparency=1},0.25)
-    task.delay(0.36,function()
+    self._minAnim=true
+    tw(scale,{Scale=fit*0.92},0.2,Enum.EasingStyle.Quint)
+    self:_fadeOut(0.18)
+    tw(self.BodyStroke,{Transparency=1},0.15)
+    tw(self.Shadow,{ImageTransparency=1},0.18)
+    task.delay(0.21,function()
+      self._minAnim=nil
       if self._destroyed then return end
       origMin(self,true)
-      self._minAnim=nil
-      root.Position=home
       scale.Scale=fit
       self.BodyStroke.Transparency=0
       self.Shadow.ImageTransparency=0.6
       pcall(function()
-        local b=self._miniBarFrame
-        if b then
-          local sc=b:FindFirstChild('NU_pop') or mk('UIScale',{Name='NU_pop'},b)
-          sc.Scale=0.8
-          tw(sc,{Scale=1},0.35,Enum.EasingStyle.Back)
-        end
+        local bar=self._miniBarFrame
+        if not bar then return end
+        local home=bar.Position
+        bar.Position=UDim2.new(home.X.Scale,home.X.Offset,home.Y.Scale,home.Y.Offset-14)
+        local sc=bar:FindFirstChild('NU_pop') or mk('UIScale',{Name='NU_pop'},bar)
+        sc.Scale=0.92
+        tw(bar,{Position=home},0.35,Enum.EasingStyle.Quint)
+        tw(sc,{Scale=1},0.35,Enum.EasingStyle.Quint)
       end)
     end)
   else
-    local bar=self._miniBarFrame
-    local from=bar and (bar.AbsolutePosition+bar.AbsoluteSize/2) or nil
     origMin(self,false)
-    self._minAnim=nil
-    pcall(function()
-      local final=root.Position
-      local gs,gp=self.Gui.AbsoluteSize,self.Gui.AbsolutePosition
-      local anchorPos=gp+Vector2.new(final.X.Scale*gs.X+final.X.Offset,final.Y.Scale*gs.Y+final.Y.Offset)
-      local rc=anchorPos+(Vector2.new(0.5,0.5)-root.AnchorPoint)*root.AbsoluteSize
-      if from then
-        local d=from-rc
-        scale.Scale=fit*SHRINK
-        root.Position=shifted(final,d)
-        local info=TweenInfo.new(0.42,Enum.EasingStyle.Quart,Enum.EasingDirection.Out)
-        a:Create(root,info,{Position=final}):Play()
-        tw(scale,{Scale=fit},0.5,Enum.EasingStyle.Back)
-      else
-        scale.Scale=fit*0.9
-        tw(scale,{Scale=fit},0.45,Enum.EasingStyle.Back)
-      end
-      self:_fadeIn(0.3)
-    end)
+    scale.Scale=fit*0.92
+    tw(scale,{Scale=fit},0.4,Enum.EasingStyle.Back)
+    self:_fadeIn(0.25)
   end
 end
 end)()
@@ -4907,7 +4875,12 @@ if type(origSlider)=='function' then
       if not card then return end
       for _,track in ipairs(childFrames(card)) do
         if track.Size.Y.Offset==5 then
-          gr(track,170,90)
+          -- clearly visible bar: lighter track colour, no inner shadow, one pixel taller
+          track.BackgroundColor3=u.StrokeHover
+          track.Size=UDim2.new(track.Size.X.Scale,track.Size.X.Offset,0,6)
+          track.Position=UDim2.new(track.Position.X.Scale,track.Position.X.Offset,track.Position.Y.Scale,track.Position.Y.Offset-1)
+          local shade=track:FindFirstChild('InnerShadow')
+          if shade then shade.Visible=false end
           for _,c in ipairs(childFrames(track)) do
             if c.ZIndex==3 then gr(c,200,90)
             else gr(c,165,0) end
@@ -5013,9 +4986,9 @@ function V.logoSize(win,n)
   logo.Size=UDim2.fromOffset(n,n)
   logo.Position=UDim2.fromOffset(12,y)
   local x=n+18
-  if win._titleLabel then win._titleLabel.Position=UDim2.fromOffset(x,16) win._titleLabel.Size=UDim2.new(1,-(x+4),0,20) end
+  if win._titleLabel then win._titleLabel.Position=UDim2.fromOffset(x,win._subPill and 13 or 16) win._titleLabel.Size=UDim2.new(1,-(x+4),0,20) end
   local subTarget=win._subPill or win._subtitleLabel
-  if subTarget then subTarget.Position=UDim2.fromOffset(x,36) end
+  if subTarget then subTarget.Position=UDim2.fromOffset(x,win._subPill and 39 or 36) end
 end
 function aa:SetLogoSize(n) V.logoSize(self,n) end
 function aa:SetLogo(src)
