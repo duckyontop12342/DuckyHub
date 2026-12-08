@@ -1743,8 +1743,7 @@ self._sidebarWidth local ah=UDim2.new(0,af-8,1,-16)local ai=UDim2.fromOffset(af+
 2,0)local aj=UDim2.new(1,-(af+2),1,0)local ak=ac and 66 or self._listTop local
 al=UDim2.fromOffset(0,ak)local am=UDim2.new(1,0,1,-(ak+(self._listBottom or 66))
 )local an=math.floor(self._logo.Size.X.Offset/2)local ao=math.floor(self._avatar
-.Size.X.Offset/2)local ap=ac and UDim2.new(0.5,-an,0,15)or UDim2.fromOffset(12,
-15)local aq=ac and UDim2.new(0.5,-ao,0.5,0)or UDim2.new(0,8,0.5,0)self._logo.
+.Size.X.Offset/2)local ap=ac and UDim2.new(0.5,-an,0,self._logoY or 15)or UDim2.fromOffset(12,self._logoY or 15)local aq=ac and UDim2.new(0.5,-ao,0.5,0)or UDim2.new(0,8,0.5,0)self._logo.
 AnchorPoint=Vector2.zero self._avatar.AnchorPoint=Vector2.new(0,0.5)local 
 function placeLists(ar)ar.Position=al ar.Size=am end local function finish()if
 self._compactGeneration~=ae or self._destroyed then return end self._sidebar.
@@ -4448,8 +4447,9 @@ end
 relock('_applyParts')
 relock('_enforceParts')
 
-local function decorate(win)
+local function decorate(win,opts)
   if not win or type(win)~='table' then return end
+  pcall(V.logoSize,win,type(opts)=='table' and opts.LogoSize or nil)
   pcall(card,win)
   pcall(V.strokes,win.Gui)
   pcall(V.pressAll,win.Gui)
@@ -4477,8 +4477,10 @@ for _,nm in ipairs({'Window','CreateWindow'}) do
   local o=h[nm]
   if type(o)=='function' then
     h[nm]=function(...)
+      local opts=...
+      if type(opts)=='table' then pcall(V.prepLogo,opts) end
       local win=o(...)
-      task.defer(function() decorate(win) end)
+      task.defer(function() decorate(win,type(opts)=='table' and opts or nil) end)
       return win
     end
   end
@@ -4600,30 +4602,47 @@ end)()
 ;(function()
 local V=h._visual
 local mk=V.mk
--- sidebar subtitle (version): small pill with a softly pulsing accent dot
+-- sidebar subtitle (version): slim pill, gradient outline, accent dot with a soft ripple
 function V.top(win)
   local sub=win._subtitleLabel
   pcall(function()
     if not sub or sub:GetAttribute('NU_pill') or sub.Text=='' then return end
     sub:SetAttribute('NU_pill',true)
     sub.AutomaticSize=Enum.AutomaticSize.X
-    sub.Size=UDim2.fromOffset(0,18)
+    sub.Size=UDim2.fromOffset(0,15)
     sub.BackgroundTransparency=0
     sub.BackgroundColor3=u.Surface3
-    sub.TextSize=11
+    sub.TextSize=10
     sub.TextXAlignment=Enum.TextXAlignment.Left
+    sub.TextYAlignment=Enum.TextYAlignment.Center
     sub.TextTruncate=Enum.TextTruncate.None
     mk('UICorner',{CornerRadius=UDim.new(1,0)},sub)
-    mk('UIPadding',{PaddingLeft=UDim.new(0,17),PaddingRight=UDim.new(0,9)},sub)
+    mk('UIPadding',{PaddingLeft=UDim.new(0,19),PaddingRight=UDim.new(0,9)},sub)
     mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(165,165,172)),Rotation=90},sub)
-    mk('UIStroke',{Color=u.StrokeHover or u.Stroke,Thickness=1,Transparency=0.5},sub)
+    -- thicker outline: accent on the left fading to neutral on the right
+    local st=mk('UIStroke',{Color=Color3.fromRGB(255,255,255),Thickness=1.6,Transparency=0.15},sub)
+    mk('UIGradient',{
+      Color=ColorSequence.new(u.Accent,Color3.fromRGB(120,120,130)),
+      Transparency=NumberSequence.new(0,0.5),Rotation=0},st)
+    -- dot, vertically centred on the text line, with an expanding ripple ring
+    local cx=-9.5
     local dot=mk('Frame',{
-      AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,-11,0.5,0),Size=UDim2.fromOffset(5,5),
+      AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0,cx,0.5,0),Size=UDim2.fromOffset(5,5),
       BackgroundColor3=u.Accent,BorderSizePixel=0},sub)
     mk('UICorner',{CornerRadius=UDim.new(1,0)},dot)
+    local ring=mk('Frame',{
+      AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0,cx,0.5,0),Size=UDim2.fromOffset(5,5),
+      BackgroundTransparency=1,BorderSizePixel=0},sub)
+    mk('UICorner',{CornerRadius=UDim.new(1,0)},ring)
+    local rs=mk('UIStroke',{Color=u.Accent,Thickness=1,Transparency=0.2},ring)
     if h.Animations==true then
-      a:Create(dot,TweenInfo.new(1.1,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
-        {BackgroundTransparency=0.7}):Play()
+      local loop=TweenInfo.new(1.7,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,-1,false)
+      a:Create(ring,loop,{Size=UDim2.fromOffset(13,13)}):Play()
+      a:Create(rs,loop,{Transparency=1}):Play()
+      a:Create(dot,TweenInfo.new(0.85,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),
+        {BackgroundTransparency=0.45}):Play()
+    else
+      ring.Visible=false
     end
   end)
 end
@@ -4955,6 +4974,60 @@ wrap('Status',function(card)
     end
   end
 end)
+end)()
+
+;(function()
+local V=h._visual
+-- custom logo support: number asset id, "rbxassetid://...", a local file in the workspace, or an image URL
+local function slug(s) return (s:gsub('[^%w]','_')):sub(-40) end
+function V.resolveLogo(src)
+  if src==nil then return nil end
+  if type(src)~='string' then return src end
+  if src:find('^rbx%a*://') then return src end
+  local canFile=type(isfile)=='function' and type(getcustomasset)=='function'
+  if src:find('^https?://') then
+    if not (canFile and type(writefile)=='function') then return src end
+    local path='NucleusUI/logo_'..slug(src)..'.png'
+    pcall(function()
+      if type(isfolder)=='function' and type(makefolder)=='function' and not isfolder('NucleusUI') then makefolder('NucleusUI') end
+      if not isfile(path) then writefile(path,game:HttpGet(src)) end
+    end)
+    local ok,asset=pcall(function() return isfile(path) and getcustomasset(path) or nil end)
+    return ok and asset or src
+  end
+  if canFile and src:find('%.%w+$') then
+    local ok,asset=pcall(function() return isfile(src) and getcustomasset(src) or nil end)
+    if ok and asset then return asset end
+  end
+  return src -- lucide icon name
+end
+function V.prepLogo(opts)
+  if type(opts)~='table' then return end
+  if opts.Icon==nil and opts.Logo~=nil then opts.Icon=opts.Logo end
+  opts.Icon=V.resolveLogo(opts.Icon)
+end
+-- logo size in pixels; the title block follows the logo
+function V.logoSize(win,n)
+  local logo=win._logo
+  if not logo then return end
+  n=tonumber(n)
+  if not n then return end
+  n=math.clamp(math.floor(n),20,56)
+  local y=math.floor((66-n)/2)
+  win._logoY=y
+  logo.Size=UDim2.fromOffset(n,n)
+  logo.Position=UDim2.fromOffset(12,y)
+  local x=n+18
+  if win._titleLabel then win._titleLabel.Position=UDim2.fromOffset(x,16) win._titleLabel.Size=UDim2.new(1,-(x+4),0,20) end
+  if win._subtitleLabel then
+    win._subtitleLabel.Position=UDim2.fromOffset(x,36)
+  end
+end
+function aa:SetLogoSize(n) V.logoSize(self,n) end
+function aa:SetLogo(src)
+  src=V.resolveLogo(src)
+  if self._logo then pcall(function() self:SetIcon(src) end) end
+end
 end)()
 
 return h
