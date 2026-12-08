@@ -4620,13 +4620,10 @@ function K:Section(...)
     if not N or not list or N:GetAttribute('NU_section') then return end
     N:SetAttribute('NU_section',true)
     local open=true
-    -- arrow chip: small rounded gradient button with a chevron that rotates smoothly
+    -- arrow: bare chevron (no background) that rotates smoothly
     local chip=mk('Frame',{
       AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-4,0,20),Size=UDim2.fromOffset(22,22),
-      BackgroundColor3=u.Surface2,BorderSizePixel=0},N)
-    mk('UICorner',{CornerRadius=UDim.new(0,7)},chip)
-    local cst=mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.2},chip)
-    mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(175,175,184)),Rotation=90},chip)
+      BackgroundTransparency=1,BorderSizePixel=0},N)
     local chipScale=mk('UIScale',{Scale=1},chip)
     local arrow,openRot,closedRot
     if _setIcon then
@@ -4669,7 +4666,6 @@ function K:Section(...)
       open=state
       tw(arrow,{Rotation=open and openRot or closedRot},0.35,Enum.EasingStyle.Quint)
       tint(open and u.Muted or u.Accent,0.25)
-      tw(cst,{Color=open and u.Stroke or u.Accent},0.25)
       local delay=0
       for _,c in ipairs(members()) do
         if open then
@@ -4692,13 +4688,9 @@ function K:Section(...)
     btn.MouseButton1Click:Connect(function() set(not open) end)
     btn.MouseEnter:Connect(function()
       tint(u.Text,0.15)
-      tw(chip,{BackgroundColor3=u.Surface3},0.15)
-      tw(cst,{Color=u.StrokeHover or u.Stroke},0.15)
     end)
     btn.MouseLeave:Connect(function()
       tint(open and u.Muted or u.Accent,0.2)
-      tw(chip,{BackgroundColor3=u.Surface2},0.2)
-      tw(cst,{Color=open and u.Stroke or u.Accent},0.2)
       tw(chipScale,{Scale=1},0.3,Enum.EasingStyle.Back)
     end)
     btn.MouseButton1Down:Connect(function() tw(chipScale,{Scale=0.85},0.08,Enum.EasingStyle.Quad) end)
@@ -4751,6 +4743,52 @@ function aa:Minimize(m)
     tw(scale,{Scale=fit},0.45,Enum.EasingStyle.Back)
     self:_fadeIn(0.25)
   end
+end
+end)()
+
+;(function()
+local V=h._visual
+local tw=V.tw
+local origKeybind=K.Keybind
+if type(origKeybind)~='function' then return end
+-- keybind chip: squish on press, breathing pulse while listening, pop when a key is bound
+function K:Keybind(...)
+  local el=origKeybind(self,...)
+  pcall(function()
+    local row=el and el._frame
+    if not row then return end
+    local chip
+    for _,c in ipairs(row:GetChildren()) do
+      if c:IsA('TextButton') and c.ClipsDescendants and c.Size.Y.Offset==i.CHIP_HEIGHT then chip=c break end
+    end
+    if not chip then return end
+    V.press(chip,0.9)
+    local sc=chip:FindFirstChild('NU_press')
+    local lbl=chip:FindFirstChildWhichIsA('TextLabel')
+    if not sc or not lbl then return end
+    local pulses={}
+    local function stopPulse()
+      for _,t in ipairs(pulses) do pcall(function() t:Cancel() end) end
+      pulses={}
+      lbl.TextTransparency=0
+    end
+    lbl:GetPropertyChangedSignal('Text'):Connect(function()
+      if h.Animations~=true then return end
+      stopPulse()
+      if lbl.Text=='...' then
+        local info=TweenInfo.new(0.55,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true)
+        local t1=a:Create(lbl,info,{TextTransparency=0.65})
+        local t2=a:Create(sc,info,{Scale=1.07})
+        table.insert(pulses,t1) table.insert(pulses,t2)
+        t1:Play() t2:Play()
+      else
+        sc.Scale=1.2
+        tw(sc,{Scale=1},0.45,Enum.EasingStyle.Back)
+      end
+    end)
+    chip.Destroying:Connect(stopPulse)
+  end)
+  return el
 end
 end)()
 
