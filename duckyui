@@ -4620,17 +4620,31 @@ function K:Section(...)
     if not N or not list or N:GetAttribute('NU_section') then return end
     N:SetAttribute('NU_section',true)
     local open=true
-    local arrow
+    -- arrow chip: small rounded gradient button with a chevron that rotates smoothly
+    local chip=mk('Frame',{
+      AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-4,0,20),Size=UDim2.fromOffset(22,22),
+      BackgroundColor3=u.Surface2,BorderSizePixel=0},N)
+    mk('UICorner',{CornerRadius=UDim.new(0,7)},chip)
+    local cst=mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.2},chip)
+    mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(175,175,184)),Rotation=90},chip)
+    local chipScale=mk('UIScale',{Scale=1},chip)
+    local arrow,openRot,closedRot
     if _setIcon then
       arrow=mk('ImageLabel',{
-        AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-6,0,20),Size=UDim2.fromOffset(14,14),
-        BackgroundTransparency=1,ImageColor3=u.Muted,ScaleType=Enum.ScaleType.Fit},N)
-      if not _setIcon(arrow,'chevron-down') then arrow:Destroy() arrow=nil end
+        AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(13,13),
+        BackgroundTransparency=1,ImageColor3=u.Muted,ScaleType=Enum.ScaleType.Fit},chip)
+      if _setIcon(arrow,'chevron-down') then openRot,closedRot=0,-90 else arrow:Destroy() arrow=nil end
     end
     if not arrow then
       arrow=mk('TextLabel',{
-        AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-6,0,20),Size=UDim2.fromOffset(14,14),
-        BackgroundTransparency=1,Text='v',TextSize=12,TextColor3=u.Muted,FontFace=w.Bold},N)
+        AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(18,18),
+        BackgroundTransparency=1,Text='\u{203a}',TextSize=20,TextColor3=u.Muted,FontFace=w.Bold,
+        TextXAlignment=Enum.TextXAlignment.Center,Rotation=90},chip)
+      openRot,closedRot=90,0
+    end
+    local isImage=arrow:IsA('ImageLabel')
+    local function tint(c,d)
+      if isImage then tw(arrow,{ImageColor3=c},d or 0.2) else tw(arrow,{TextColor3=c},d or 0.2) end
     end
     local btn=mk('TextButton',{
       Name='NU_sectionBtn',Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Text='',
@@ -4653,8 +4667,9 @@ function K:Section(...)
     end
     local function set(state)
       open=state
-      tw(arrow,{Rotation=open and 0 or -90,ImageColor3=open and u.Muted or u.Accent},0.3,Enum.EasingStyle.Back)
-      pcall(function() tw(arrow,{TextColor3=open and u.Muted or u.Accent},0.2) end)
+      tw(arrow,{Rotation=open and openRot or closedRot},0.35,Enum.EasingStyle.Quint)
+      tint(open and u.Muted or u.Accent,0.25)
+      tw(cst,{Color=open and u.Stroke or u.Accent},0.25)
       local delay=0
       for _,c in ipairs(members()) do
         if open then
@@ -4675,12 +4690,67 @@ function K:Section(...)
       end
     end
     btn.MouseButton1Click:Connect(function() set(not open) end)
-    btn.MouseEnter:Connect(function() tw(arrow,{ImageColor3=u.Text},0.15) end)
-    btn.MouseLeave:Connect(function() tw(arrow,{ImageColor3=open and u.Muted or u.Accent},0.2) end)
+    btn.MouseEnter:Connect(function()
+      tint(u.Text,0.15)
+      tw(chip,{BackgroundColor3=u.Surface3},0.15)
+      tw(cst,{Color=u.StrokeHover or u.Stroke},0.15)
+    end)
+    btn.MouseLeave:Connect(function()
+      tint(open and u.Muted or u.Accent,0.2)
+      tw(chip,{BackgroundColor3=u.Surface2},0.2)
+      tw(cst,{Color=open and u.Stroke or u.Accent},0.2)
+      tw(chipScale,{Scale=1},0.3,Enum.EasingStyle.Back)
+    end)
+    btn.MouseButton1Down:Connect(function() tw(chipScale,{Scale=0.85},0.08,Enum.EasingStyle.Quad) end)
+    btn.MouseButton1Up:Connect(function() tw(chipScale,{Scale=1},0.35,Enum.EasingStyle.Back) end)
     el.SetOpen=function(_,state) set(state~=false) end
     el.Toggle=function() set(not open) end
   end)
   return el
+end
+end)()
+
+;(function()
+local V=h._visual
+local tw,mk=V.tw,V.mk
+-- minimize / restore animations
+local origMin=aa.Minimize
+function aa:Minimize(m)
+  if m==nil then m=not self.Minimized end
+  m=m==true
+  if h.Animations~=true or self._destroyed or not self._introDone or self._minAnim
+     or m==(self.Minimized==true) or (m and not self.Open) then
+    return origMin(self,m)
+  end
+  local scale,fit=self.Scale,(self._fitScale or 1)
+  if m then
+    self._minAnim=true
+    tw(scale,{Scale=fit*0.82},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.In)
+    self:_fadeOut(0.2)
+    tw(self.BodyStroke,{Transparency=1},0.18)
+    tw(self.Shadow,{ImageTransparency=1},0.2)
+    task.delay(0.24,function()
+      self._minAnim=nil
+      if self._destroyed then return end
+      origMin(self,true)
+      scale.Scale=fit
+      self.BodyStroke.Transparency=0
+      self.Shadow.ImageTransparency=0.6
+      pcall(function()
+        local bar=self._miniBarFrame
+        if bar then
+          local sc=bar:FindFirstChild('NU_pop') or mk('UIScale',{Name='NU_pop'},bar)
+          sc.Scale=0.6
+          tw(sc,{Scale=1},0.4,Enum.EasingStyle.Back)
+        end
+      end)
+    end)
+  else
+    origMin(self,false)
+    scale.Scale=fit*0.88
+    tw(scale,{Scale=fit},0.45,Enum.EasingStyle.Back)
+    self:_fadeIn(0.25)
+  end
 end
 end)()
 
