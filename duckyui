@@ -4792,4 +4792,242 @@ function K:Keybind(...)
 end
 end)()
 
+;(function()
+local V=h._visual
+local tw,mk=V.tw,V.mk
+local WHITE=Color3.new(1,1,1)
+
+local painters={}
+local function themed(obj,paint)
+	table.insert(painters,{obj=obj,paint=paint})
+	paint()
+end
+table.insert(h._themeListeners,function()
+	for n=#painters,1,-1 do
+		local p=painters[n]
+		if p.obj.Parent then p.paint() else table.remove(painters,n) end
+	end
+end)
+
+local function accentSequence()
+	local hue,sat,val=u.Accent:ToHSV()
+	if sat<0.08 then
+		return ColorSequence.new(Color3.fromHSV(hue,sat,val*0.55),u.Accent)
+	end
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0,Color3.fromHSV((hue-0.09)%1,math.min(sat+0.35,1),val*0.85)),
+		ColorSequenceKeypoint.new(0.6,u.Accent),
+		ColorSequenceKeypoint.new(1,u.Accent:Lerp(WHITE,0.35)),
+	})
+end
+
+-- patches aliases too (CreateSlider, CreateToggle, ...)
+local function extend(name,after)
+	local original=K[name]
+	local function patched(self,...)
+		local el=original(self,...)
+		if el then
+			local ok,err=pcall(after,self,el)
+			if not ok then log(name..' visuals: '..tostring(err)) end
+		end
+		return el
+	end
+	for key,value in pairs(table.clone(K)) do
+		if value==original then K[key]=patched end
+	end
+end
+
+extend('Slider',function(_,el)
+	local track
+	for _,c in ipairs(el._frame:GetChildren()) do
+		if c:IsA('Frame') and c.Size.Y.Offset==5 then track=c break end
+	end
+	if not track then return end
+	local fill,knob
+	for _,c in ipairs(track:GetChildren()) do
+		if c:IsA('Frame') and c.Name~='InnerShadow' then
+			if c.AnchorPoint.X==0.5 then knob=c else fill=c end
+		end
+	end
+	if not (fill and knob) then return end
+
+	track.Size=UDim2.new(1,-28,0,6)
+	for _,part in ipairs({fill,knob}) do
+		part:SetAttribute(i.ATTR_NO_THEME,true)
+		part.BackgroundColor3=WHITE
+	end
+	local fillGradient=mk('UIGradient',{},fill)
+	local knobGradient=mk('UIGradient',{Rotation=90},knob)
+	local ring=mk('UIStroke',{Thickness=2},knob)
+	themed(fill,function()
+		fillGradient.Color=accentSequence()
+		knobGradient.Color=ColorSequence.new(WHITE,u.Accent)
+		ring.Color=u.Accent
+		ring.Transparency=0.35
+	end)
+	knob:GetPropertyChangedSignal('Size'):Connect(function()
+		local grow=math.clamp((knob.Size.X.Offset-12)/4,0,1)
+		ring.Thickness=2+grow*2
+		ring.Transparency=0.35+grow*0.3
+	end)
+end)
+
+extend('Toggle',function(_,el)
+	local track
+	for _,c in ipairs(el._frame:GetChildren()) do
+		if c:IsA('Frame') and c.AnchorPoint==Vector2.new(1,0.5) and c.Position.X.Offset==-14 then track=c break end
+	end
+	if not track then return end
+
+	local glow=mk('Frame',{
+		Name='Gradient',Size=UDim2.fromScale(1,1),BackgroundColor3=WHITE,
+		BackgroundTransparency=1,BorderSizePixel=0,ZIndex=2},track)
+	glow:SetAttribute(i.ATTR_NO_THEME,true)
+	local corner=track:FindFirstChildOfClass('UICorner')
+	if corner then corner:Clone().Parent=glow end
+	local gradient=mk('UIGradient',{},glow)
+	themed(glow,function() gradient.Color=accentSequence() end)
+
+	for _,c in ipairs(track:GetChildren()) do
+		if c:IsA('ImageLabel') then
+			c.ZIndex=3
+		elseif c:IsA('Frame') and c~=glow and c.Name~='InnerShadow' then
+			c.ZIndex=3
+			mk('UIGradient',{Color=ColorSequence.new(WHITE,Color3.fromRGB(200,200,208)),Rotation=90},c)
+		end
+	end
+
+	local shown=el.Value==true
+	glow.BackgroundTransparency=shown and 0 or 1
+	track:GetPropertyChangedSignal('BackgroundColor3'):Connect(function()
+		local state=el.Value==true
+		if state==shown then return end
+		shown=state
+		if state then
+			gradient.Offset=Vector2.new(-1,0)
+			tw(gradient,{Offset=Vector2.zero},0.45)
+		end
+		tw(glow,{BackgroundTransparency=state and 0 or 1},0.22)
+	end)
+end)
+
+extend('Keybind',function(tab,el)
+	local chip
+	for _,c in ipairs(el._frame:GetChildren()) do
+		if c:IsA('TextButton') and c.ClipsDescendants then chip=c break end
+	end
+	local label=chip and chip:FindFirstChildWhichIsA('TextLabel')
+	local stroke=chip and chip:FindFirstChildOfClass('UIStroke')
+	if not (label and stroke) then return end
+
+	local flash=mk('Frame',{
+		Size=UDim2.fromScale(1,1),BackgroundColor3=WHITE,BackgroundTransparency=1,
+		BorderSizePixel=0,ZIndex=0},chip)
+	flash:SetAttribute(i.ATTR_NO_THEME,true)
+	mk('UICorner',{CornerRadius=UDim.new(0,6)},flash)
+	local flashGradient=mk('UIGradient',{Rotation=20},flash)
+	themed(flash,function() flashGradient.Color=accentSequence() end)
+
+	local idle=ColorSequence.new(WHITE,Color3.fromRGB(150,150,158))
+	local sweep=stroke:FindFirstChildOfClass('UIGradient') or mk('UIGradient',{},stroke)
+	sweep.Color,sweep.Rotation=idle,90
+	local spin
+
+	local function listening() return label.Text=='...' end
+	label:GetPropertyChangedSignal('Text'):Connect(function()
+		if spin then spin:Cancel() spin=nil end
+		if listening() and h.Animations==true then
+			sweep.Color=ColorSequence.new({
+				ColorSequenceKeypoint.new(0,WHITE),
+				ColorSequenceKeypoint.new(0.5,Color3.fromRGB(40,40,46)),
+				ColorSequenceKeypoint.new(1,WHITE),
+			})
+			sweep.Rotation=0
+			spin=a:Create(sweep,TweenInfo.new(1,Enum.EasingStyle.Linear,Enum.EasingDirection.Out,-1),{Rotation=360})
+			spin:Play()
+			stroke.Thickness=1.6
+			task.delay(0.16,function()
+				if listening() then tw(stroke,{Color=u.Accent},0.15) end
+			end)
+		else
+			sweep.Color,sweep.Rotation=idle,90
+			stroke.Thickness=1
+		end
+	end)
+
+	local held=false
+	tab.Window:_listen('Began',function(input)
+		local key=el.Value
+		if not key or input.KeyCode~=key or listening() or el.Locked or b:GetFocusedTextBox() then return end
+		held=true
+		tw(flash,{BackgroundTransparency=0.45},0.06)
+		local scale=chip:FindFirstChild('NU_press')
+		if scale then tw(scale,{Scale=0.86},0.08,Enum.EasingStyle.Quad) end
+	end,el)
+	tab.Window:_listen('Ended',function(input)
+		if not held or input.KeyCode~=el.Value then return end
+		held=false
+		tw(flash,{BackgroundTransparency=1},0.35)
+		local scale=chip:FindFirstChild('NU_press')
+		if scale then tw(scale,{Scale=1},0.35,Enum.EasingStyle.Back) end
+	end,el)
+	chip.Destroying:Connect(function()
+		if spin then spin:Cancel() end
+	end)
+end)
+
+local function upgradeMinimize(win)
+	local old=win._minimizeButton
+	if not old then return end
+
+	local button=mk('TextButton',{
+		Name='Minimize',AnchorPoint=old.AnchorPoint,Position=old.Position,Size=old.Size,
+		BackgroundColor3=u.Surface2,BorderSizePixel=0,Text='',AutoButtonColor=false,
+		Visible=old.Visible,ZIndex=old.ZIndex},old.Parent)
+	button:SetAttribute(i.ATTR_NO_DRAG,true)
+	mk('UICorner',{CornerRadius=UDim.new(0,10)},button)
+	mk('UIGradient',{Color=ColorSequence.new(WHITE,Color3.fromRGB(165,165,175)),Rotation=90},button)
+	local stroke=mk('UIStroke',{Color=u.Stroke,ApplyStrokeMode=Enum.ApplyStrokeMode.Border},button)
+	local scale=mk('UIScale',{},button)
+
+	local bar=mk('Frame',{
+		AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),
+		Size=UDim2.fromOffset(12,2),BackgroundColor3=u.Muted,BorderSizePixel=0,
+		ZIndex=button.ZIndex+1},button)
+	mk('UICorner',{CornerRadius=UDim.new(1,0)},bar)
+
+	local function rest()
+		tw(scale,{Scale=1},0.35,Enum.EasingStyle.Back)
+		tw(stroke,{Color=u.Stroke},0.2)
+		tw(bar,{Size=UDim2.fromOffset(12,2),Position=UDim2.fromScale(0.5,0.5),BackgroundColor3=u.Muted},0.25)
+		win:_hideTooltip(button)
+	end
+	button.MouseEnter:Connect(function()
+		if x then return end
+		tw(stroke,{Color=u.Accent},0.18)
+		tw(bar,{Size=UDim2.fromOffset(16,3),Position=UDim2.new(0.5,0,0.5,5),BackgroundColor3=u.Accent},0.3,Enum.EasingStyle.Back)
+		win:_showTooltip('Minimize',button)
+	end)
+	button.MouseLeave:Connect(rest)
+	button.MouseButton1Down:Connect(function() tw(scale,{Scale=0.86},0.08,Enum.EasingStyle.Quad) end)
+	button.MouseButton1Up:Connect(function() tw(scale,{Scale=1},0.35,Enum.EasingStyle.Back) end)
+	button.Activated:Connect(function()
+		rest()
+		win:Minimize(true)
+	end)
+
+	win._minimizeButton=button
+	old:Destroy()
+end
+
+for _,name in ipairs({'Window','CreateWindow'}) do
+	local original=h[name]
+	h[name]=function(...)
+		local win=original(...)
+		local ok,err=pcall(upgradeMinimize,win)
+		if not ok then log('minimize button: '..tostring(err)) end
+		return win
+	end
+end
+end)()
 return h
