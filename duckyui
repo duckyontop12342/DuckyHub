@@ -745,7 +745,7 @@ return ap end end return nil end local function renderSelection()local ao=
 getSelection()if ac then local ap={}for aq,ar in ipairs(ao)do ap[aq]=tostring(ar
 )end Q=#ap>0 and table.concat(ap,', ')or ae else Q=ao~=nil and tostring(ao)or ae
 end N.Text=truncatedSelection()for ap,aq in pairs(U)do local ar=T[ap]==true if
-aq.On~=ar then aq.On=ar tween(aq.Label,{TextColor3=ar and u.Text or u.Muted},0.15)if aq.Marker then tween(aq.Marker,{BackgroundTransparency=ar and 0 or 1,Size=UDim2.fromOffset(2,ar and 14 or 0)},0.25,Enum.EasingStyle.Back)tween(aq.Frame,{BackgroundColor3=ar and u.Surface3 or u.Surface},0.2)end if S.Open then tween(aq.Check,{ImageTransparency=ar and 0 or 1},0.15)tween(
+aq.On~=ar then aq.On=ar tween(aq.Label,{TextColor3=ar and u.Text or u.Muted},0.15)tween(aq.Frame,{BackgroundColor3=ar and u.Surface3 or u.Surface},0.2)if S.Open then tween(aq.Check,{ImageTransparency=ar and 0 or 1},0.15)tween(
 aq.CheckScale,{Scale=ar and 1 or 0.6},ar and 0.3 or 0.15,ar and Enum.EasingStyle
 .Back or Enum.EasingStyle.Quint)end end end end local function 
 visibleOptionCount()local ao=0 for ap,aq in ipairs(ad)do if matchesSearch(aq)
@@ -773,14 +773,14 @@ local function buildRows()local ao={}for ap,aq in ipairs(ad)do ao[aq]=ap end for
 ap,aq in pairs(U)do if not ao[ap]then aq.Frame:Destroy()U[ap]=nil end end for ap
 ,aq in ipairs(ad)do local ar=U[aq]if ar then ar.Frame.LayoutOrder=ap continue
 end local as=create('TextButton',{Size=UDim2.new(1,0,0,i.OPTION_HEIGHT),
-BackgroundColor3=u.Surface,BackgroundTransparency=1,Text='',AutoButtonColor=false,LayoutOrder=ap,Parent=R})addCorner(as,UDim.new(0,8))create('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(205,205,212)),Rotation=90,Parent=as})local mk=create('Frame',{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,3,0.5,0),Size=UDim2.fromOffset(2,0),BackgroundColor3=u.Accent,BackgroundTransparency=1,BorderSizePixel=0,Parent=as})addCorner(mk,UDim.new(1,0))local at=create(
+BackgroundColor3=u.Surface,BackgroundTransparency=1,Text='',AutoButtonColor=false,LayoutOrder=ap,Parent=R})addCorner(as,UDim.new(0,8))create('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(205,205,212)),Rotation=90,Parent=as})local at=create(
 'ImageLabel',{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-10,0.5,0),
 Size=UDim2.fromOffset(14,14),BackgroundTransparency=1,ImageColor3=u.Accent,
 ImageTransparency=1,ScaleType=Enum.ScaleType.Fit,Parent=as})setIcon(at,'check')
 local au=create('UIScale',{Scale=0.6,Parent=at})local av=createLabel({Position=
 UDim2.fromOffset(12,-1),Size=UDim2.new(1,-36,1,0),Text=tostring(aq),TextSize=13,
 TextColor3=u.Muted,TextTransparency=1,Parent=as})local aw={Frame=as,Label=av,
-Check=at,CheckScale=au,Marker=mk,Stroke=nil,On=nil}U[aq]=aw as.MouseEnter:Connect(function
+Check=at,CheckScale=au,Stroke=nil,On=nil}U[aq]=aw as.MouseEnter:Connect(function
 ()if x then return end tween(av,{TextColor3=u.Text},0.15)tween(as,{BackgroundColor3=u.Surface3},0.15)if aw.Stroke then
 tween(aw.Stroke,{Color=u.StrokeHover},0.12)end end)as.MouseLeave:Connect(
 function()tween(av,{TextColor3=T[aq]and u.Text or u.Muted},0.2)tween(as,{BackgroundColor3=T[aq]and u.Surface3 or u.Surface},0.2)if aw.Stroke then
@@ -2464,7 +2464,7 @@ an})local ap=create('ImageLabel',{Position=UDim2.fromOffset(-20,-20),Size=UDim2.
 new(1,40,1,40),BackgroundTransparency=1,Image=v.Shadow,ImageColor3=Color3.new(0,
 0,0),ImageTransparency=1,ScaleType=Enum.ScaleType.Slice,SliceCenter=Rect.new(49,
 49,450,450),ZIndex=0,Parent=ao})local aq=create('CanvasGroup',{Name='Toast',Size
-=UDim2.new(1,0,0,0),AutomaticSize=Enum.AutomaticSize.Y,BackgroundColor3=u.Surface,BorderSizePixel=0,GroupTransparency=1,Parent=ao})addCorner(aq,UDim.new(0,12))local ar=addStroke(aq,u.Stroke)create('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(176,176,184)),Rotation=90,Parent=aq})local as=ah.Timer==true local at=create(
+=UDim2.new(1,0,0,0),AutomaticSize=Enum.AutomaticSize.Y,BackgroundColor3=u.Surface,BorderSizePixel=0,GroupTransparency=1,Parent=ao})addCorner(aq,UDim.new(0,12))local ar=addStroke(aq,u.Stroke)create('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(176,176,184)),Rotation=90,Parent=aq})create('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(120,120,128)),Transparency=NumberSequence.new(0,0.5),Rotation=90,Parent=ar}) local as=ah.Timer==true local at=create(
 'Frame',{Size=UDim2.new(1,0,0,0),AutomaticSize=Enum.AutomaticSize.Y,
 BackgroundTransparency=1,Parent=aq})addPadding(at,12,12,11,12)create(
 'UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8),
@@ -4273,6 +4273,22 @@ function V.chips(root)
   root.DescendantAdded:Connect(function(d) task.defer(function() pcall(one,d) end) end)
 end
 
+-- gradient on a UIStroke: bright at the top edge, fading toward the bottom
+function V.sg(st,strong)
+  if not st or not st:IsA('UIStroke') or st:FindFirstChildOfClass('UIGradient') then return end
+  mk('UIGradient',{
+    Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(strong and 120 or 150,strong and 120 or 150,strong and 128 or 158)),
+    Transparency=NumberSequence.new(0,strong and 0.55 or 0.4),
+    Rotation=90},st)
+end
+function V.strokes(root)
+  if not root then return end
+  for _,d in ipairs(root:GetDescendants()) do if d:IsA('UIStroke') then pcall(V.sg,d) end end
+  root.DescendantAdded:Connect(function(d)
+    if d:IsA('UIStroke') then task.defer(function() pcall(V.sg,d) end) end
+  end)
+end
+
 -- pill style for the selected-tab indicator (static part, applied once)
 function V.pill(win)
   local ind=win.Indicator
@@ -4283,9 +4299,10 @@ function V.pill(win)
   cr.CornerRadius=UDim.new(0,10)
   local st=ind:FindFirstChildOfClass('UIStroke') or mk('UIStroke',{Thickness=1},ind)
   st.Color=u.StrokeHover or u.Stroke
-  st.Transparency=0.35
+  st.Transparency=0.2
+  V.sg(st,true)
   if not ind:FindFirstChildOfClass('UIGradient') then
-    mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(150,150,158)),Rotation=90},ind)
+    mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(110,110,120)),Rotation=90},ind)
   end
 end
 return V
@@ -4434,6 +4451,7 @@ relock('_enforceParts')
 local function decorate(win)
   if not win or type(win)~='table' then return end
   pcall(card,win)
+  pcall(V.strokes,win.Gui)
   pcall(V.pill,win)
   pcall(function() if win._titleLabel then V.type(win._titleLabel,win._titleLabel.Text,0.03) end end)
   pcall(function() if win._subtitleLabel then V.type(win._subtitleLabel,win._subtitleLabel.Text,0.02) end end)
