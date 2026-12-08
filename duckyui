@@ -4602,35 +4602,43 @@ end)()
 ;(function()
 local V=h._visual
 local mk=V.mk
--- sidebar subtitle (version): slim bold pill, gradient outline, static accent dot
+-- sidebar subtitle (version): slim pill with a static accent dot; dot and text share one centred row
 function V.top(win)
   local sub=win._subtitleLabel
   pcall(function()
     if not sub or sub:GetAttribute('NU_pill') or sub.Text=='' then return end
     sub:SetAttribute('NU_pill',true)
-    sub.AutomaticSize=Enum.AutomaticSize.X
-    sub.Size=UDim2.fromOffset(0,15)
-    sub.BackgroundTransparency=0
-    sub.BackgroundColor3=u.Surface3
-    sub.TextSize=10
-    sub.FontFace=w.Bold
-    sub.TextXAlignment=Enum.TextXAlignment.Left
-    sub.TextYAlignment=Enum.TextYAlignment.Center
-    sub.TextTruncate=Enum.TextTruncate.None
-    mk('UICorner',{CornerRadius=UDim.new(1,0)},sub)
-    mk('UIPadding',{PaddingLeft=UDim.new(0,19),PaddingRight=UDim.new(0,9)},sub)
-    mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(165,165,172)),Rotation=90},sub)
-    -- thicker outline: accent on the left fading to neutral on the right
-    local st=mk('UIStroke',{Color=Color3.fromRGB(255,255,255),Thickness=1,Transparency=0.15},sub)
+    local pill=mk('Frame',{
+      Name='NU_versionPill',Position=sub.Position,Size=UDim2.fromOffset(0,17),
+      AutomaticSize=Enum.AutomaticSize.X,BackgroundColor3=u.Surface3,BorderSizePixel=0},sub.Parent)
+    mk('UICorner',{CornerRadius=UDim.new(1,0)},pill)
+    mk('UIPadding',{PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,9)},pill)
+    mk('UIListLayout',{
+      FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
+      HorizontalAlignment=Enum.HorizontalAlignment.Left,SortOrder=Enum.SortOrder.LayoutOrder,
+      Padding=UDim.new(0,5)},pill)
+    mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(165,165,172)),Rotation=90},pill)
+    local st=mk('UIStroke',{Color=Color3.fromRGB(255,255,255),Thickness=1,Transparency=0.15},pill)
     mk('UIGradient',{
       Color=ColorSequence.new(u.Accent,Color3.fromRGB(120,120,130)),
       Transparency=NumberSequence.new(0,0.5),Rotation=0},st)
-    -- dot, vertically centred on the text line
-    local cx=-9.5
     local dot=mk('Frame',{
-      AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0,cx,0.5,0),Size=UDim2.fromOffset(5,5),
-      BackgroundColor3=u.Accent,BorderSizePixel=0},sub)
+      Size=UDim2.fromOffset(5,5),BackgroundColor3=u.Accent,BorderSizePixel=0,LayoutOrder=1},pill)
     mk('UICorner',{CornerRadius=UDim.new(1,0)},dot)
+    -- the original subtitle label moves into the pill, text unchanged (not bold)
+    sub.Parent=pill
+    sub.LayoutOrder=2
+    sub.Position=UDim2.new()
+    sub.AutomaticSize=Enum.AutomaticSize.X
+    sub.Size=UDim2.fromOffset(0,17)
+    sub.TextSize=11
+    sub.TextXAlignment=Enum.TextXAlignment.Left
+    sub.TextYAlignment=Enum.TextYAlignment.Center
+    sub.TextTruncate=Enum.TextTruncate.None
+    win._subPill=pill
+    local function sync() pill.Visible=sub.Visible and sub.Text~='' end
+    sub:GetPropertyChangedSignal('Visible'):Connect(sync)
+    sub:GetPropertyChangedSignal('Text'):Connect(sync)
   end)
 end
 end)()
@@ -5006,9 +5014,8 @@ function V.logoSize(win,n)
   logo.Position=UDim2.fromOffset(12,y)
   local x=n+18
   if win._titleLabel then win._titleLabel.Position=UDim2.fromOffset(x,16) win._titleLabel.Size=UDim2.new(1,-(x+4),0,20) end
-  if win._subtitleLabel then
-    win._subtitleLabel.Position=UDim2.fromOffset(x,36)
-  end
+  local subTarget=win._subPill or win._subtitleLabel
+  if subTarget then subTarget.Position=UDim2.fromOffset(x,36) end
 end
 function aa:SetLogoSize(n) V.logoSize(self,n) end
 function aa:SetLogo(src)
