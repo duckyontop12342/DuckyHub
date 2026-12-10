@@ -4753,8 +4753,10 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
--- minimize / restore: same feel as the window's own open/close, plus the mini bar sliding in
+-- minimize: the window sinks (smaller, up a little, fading) and the mini bar rises into its place.
+-- restore: the bar draws in, then the window settles back from slightly below.
 local origMin=aa.Minimize
+local LIFT=18
 function aa:Minimize(m)
   if m==nil then m=not self.Minimized end
   m=m==true
@@ -4762,16 +4764,19 @@ function aa:Minimize(m)
      or m==(self.Minimized==true) or (m and not self.Open) then
     return origMin(self,m)
   end
-  local scale,fit=self.Scale,(self._fitScale or 1)
+  local scale,fit,root=self.Scale,(self._fitScale or 1),self.Root
   if m then
     self._minAnim=true
-    tw(scale,{Scale=fit*0.92},0.2,Enum.EasingStyle.Quint)
-    self:_fadeOut(0.18)
-    tw(self.BodyStroke,{Transparency=1},0.15)
-    tw(self.Shadow,{ImageTransparency=1},0.18)
-    task.delay(0.21,function()
+    local home=root.Position
+    tw(scale,{Scale=fit*0.86},0.34,Enum.EasingStyle.Quint)
+    tw(root,{Position=home-UDim2.fromOffset(0,LIFT)},0.34,Enum.EasingStyle.Quint)
+    self:_fadeOut(0.3)
+    tw(self.BodyStroke,{Transparency=1},0.25)
+    tw(self.Shadow,{ImageTransparency=1},0.3)
+    task.delay(0.36,function()
       self._minAnim=nil
       if self._destroyed then return end
+      root.Position=home
       origMin(self,true)
       scale.Scale=fit
       self.BodyStroke.Transparency=0
@@ -4779,19 +4784,32 @@ function aa:Minimize(m)
       pcall(function()
         local bar=self._miniBarFrame
         if not bar then return end
-        local home=bar.Position
-        bar.Position=UDim2.new(home.X.Scale,home.X.Offset,home.Y.Scale,home.Y.Offset-14)
+        local rest=bar.Position
+        bar.Position=rest+UDim2.fromOffset(0,-LIFT)
         local sc=bar:FindFirstChild('NU_pop') or mk('UIScale',{Name='NU_pop'},bar)
-        sc.Scale=0.92
-        tw(bar,{Position=home},0.35,Enum.EasingStyle.Quint)
-        tw(sc,{Scale=1},0.35,Enum.EasingStyle.Quint)
+        sc.Scale=0.8
+        V.fadeIn(bar,0,0.35)
+        tw(bar,{Position=rest},0.45,Enum.EasingStyle.Quint)
+        tw(sc,{Scale=1},0.45,Enum.EasingStyle.Quint)
       end)
     end)
   else
-    origMin(self,false)
-    scale.Scale=fit*0.92
-    tw(scale,{Scale=fit},0.4,Enum.EasingStyle.Quint)
-    self:_fadeIn(0.25)
+    self._minAnim=true
+    local bar=self._miniBarFrame
+    local sc=bar and (bar:FindFirstChild('NU_pop') or mk('UIScale',{Name='NU_pop'},bar))
+    if sc then tw(sc,{Scale=0.85},0.18,Enum.EasingStyle.Quint) end
+    task.delay(0.16,function()
+      self._minAnim=nil
+      if self._destroyed then return end
+      if sc then sc.Scale=1 end
+      origMin(self,false)
+      local rest=root.Position
+      root.Position=rest+UDim2.fromOffset(0,LIFT)
+      scale.Scale=fit*0.88
+      tw(root,{Position=rest},0.5,Enum.EasingStyle.Quint)
+      tw(scale,{Scale=fit},0.5,Enum.EasingStyle.Quint)
+      self:_fadeIn(0.32)
+    end)
   end
 end
 end)()
@@ -5382,6 +5400,164 @@ setmetatable(proxy,{__index=function(_,k)
   return v
 end})
 a=proxy
+end)()
+
+;(function()
+local V=h._visual
+local tw,mk=V.tw,V.mk
+local Q=Enum.EasingStyle.Quint
+local TXT={TextLabel=true,TextButton=true,TextBox=true}
+local IMG={ImageLabel=true,ImageButton=true}
+
+-- soft fade-in of a gui object and everything inside it, after an optional delay
+function V.fadeIn(root,delay,dur)
+  if not root or h.Animations~=true then return end
+  local items={}
+  local function add(o)
+    if o:IsA('UIStroke') then
+      table.insert(items,{o,'Transparency',o.Transparency})
+    elseif o:IsA('GuiObject') then
+      if o.BackgroundTransparency<1 then table.insert(items,{o,'BackgroundTransparency',o.BackgroundTransparency}) end
+      if TXT[o.ClassName] and o.TextTransparency<1 then table.insert(items,{o,'TextTransparency',o.TextTransparency}) end
+      if IMG[o.ClassName] and o.ImageTransparency<1 then table.insert(items,{o,'ImageTransparency',o.ImageTransparency}) end
+    end
+  end
+  add(root)
+  for _,d in ipairs(root:GetDescendants()) do add(d) end
+  if #items==0 or #items>60 then return end
+  for _,it in ipairs(items) do it[1][it[2]]=1 end
+  task.delay(delay or 0,function()
+    for _,it in ipairs(items) do
+      if it[1].Parent then tw(it[1],{[it[2]]=it[3]},dur or 0.4,Q) end
+    end
+  end)
+end
+
+-- 1) tab pages: the page rises further than the library default and its rows follow one after another
+local origSelect=aa.SelectTab
+function aa:SelectTab(...)
+  local r=origSelect(self,...)
+  pcall(function()
+    if h.Animations~=true or not self._introDone then return end
+    local layer=self._inLayer
+    if layer and layer.Visible then
+      layer.Position=UDim2.fromOffset(0,28)
+      tw(layer,{Position=UDim2.fromOffset(0,0)},0.3,Q)
+    end
+    local t=self.CurrentTab
+    local list=t and t.List
+    if not list then return end
+    local rows={}
+    for _,c in ipairs(list:GetChildren()) do
+      if c:IsA('GuiObject') and c.Visible then table.insert(rows,c) end
+    end
+    table.sort(rows,function(x1,y1) return x1.LayoutOrder<y1.LayoutOrder end)
+    for idx=1,math.min(#rows,8) do
+      V.fadeIn(rows[idx],0.05+(idx-1)*0.045,0.4)
+    end
+  end)
+  return r
+end
+
+-- 2) window entrance: sidebar tabs and profile follow the window in, one by one
+local origIntro=aa._playIntro
+function aa:_playIntro(loader)
+  local first=not self._introDone
+  local r=origIntro(self,loader)
+  if first and h.Animations==true then
+    pcall(function()
+      local n=#self.Tabs
+      for idx,t in ipairs(self.Tabs) do
+        if t._button then V.fadeIn(t._button,0.22+idx*0.06,0.5) end
+      end
+      if self._profile then V.fadeIn(self._profile,0.3+n*0.06,0.55) end
+      if not loader then
+        local root,scale=self.Root,self.Scale
+        local fit=self._fitScale or 1
+        local rest=self:_restPosition()
+        root.Position=rest+UDim2.fromOffset(0,46)
+        scale.Scale=fit*0.9
+        tw(root,{Position=rest},0.7,Q)
+        tw(scale,{Scale=fit},0.7,Q)
+      end
+    end)
+  end
+  return r
+end
+
+-- 3) toggle knob stretches while it travels, slider knob stretches while it is held
+local function kids(o)
+  local out={}
+  for _,c in ipairs(o:GetChildren()) do
+    if c:IsA('Frame') and c.Name~='InnerShadow' then table.insert(out,c) end
+  end
+  return out
+end
+local function widen(base,extra)
+  return UDim2.new(base.X.Scale,base.X.Offset+extra,base.Y.Scale,base.Y.Offset)
+end
+local origToggle=K.Toggle
+if type(origToggle)=='function' then
+  function K:Toggle(...)
+    local el=origToggle(self,...)
+    pcall(function()
+      local row=el and el._frame
+      if not row then return end
+      for _,track in ipairs(kids(row)) do
+        if track.AnchorPoint.X==1 and track.Size.Y.Offset>=16 and track.Size.Y.Offset<=22 then
+          for _,knob in ipairs(kids(track)) do
+            local base=knob.Size
+            local ready,busy=false,false
+            task.delay(0.6,function() ready=true end)
+            knob:GetPropertyChangedSignal('Position'):Connect(function()
+              if not ready or busy or h.Animations~=true then return end
+              busy=true
+              tw(knob,{Size=widen(base,6)},0.14,Q)
+              task.delay(0.16,function()
+                if knob.Parent then tw(knob,{Size=base},0.3,Q) end
+                task.delay(0.35,function() busy=false end)
+              end)
+            end)
+          end
+        end
+      end
+    end)
+    return el
+  end
+end
+local origSlider=K.Slider
+if type(origSlider)=='function' then
+  function K:Slider(...)
+    local el=origSlider(self,...)
+    pcall(function()
+      local card=el and el._frame
+      if not card then return end
+      local knob,hit
+      for _,c in ipairs(card:GetChildren()) do
+        if c:IsA('Frame') and c.Size.Y.Offset>=5 and c.Size.Y.Offset<=6 then
+          for _,k in ipairs(kids(c)) do if k.ZIndex==3 then knob=k end end
+        elseif c:IsA('TextButton') and c.ZIndex==4 then hit=c end
+      end
+      if not knob or not hit then return end
+      local base=knob.Size
+      local held=false
+      hit.MouseButton1Down:Connect(function()
+        if h.Animations~=true then return end
+        held=true
+        tw(knob,{Size=widen(base,10)},0.18,Q)
+        local conn
+        conn=b.InputEnded:Connect(function(inp)
+          if inp.UserInputType==Enum.UserInputType.MouseButton1 or inp.UserInputType==Enum.UserInputType.Touch then
+            conn:Disconnect()
+            held=false
+            if knob.Parent then tw(knob,{Size=base},0.35,Q) end
+          end
+        end)
+      end)
+    end)
+    return el
+  end
+end
 end)()
 
 return h
