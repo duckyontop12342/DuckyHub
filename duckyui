@@ -4444,6 +4444,7 @@ local function decorate(win,opts)
   if not win or type(win)~='table' then return end
   pcall(V.logoSize,win,type(opts)=='table' and opts.LogoSize or nil)
   pcall(card,win)
+  pcall(function() if V.profileClick then V.profileClick(win) end end)
   pcall(V.strokes,win.Gui)
   pcall(V.pressAll,win.Gui)
   pcall(V.watchDialogs,win)
@@ -5152,525 +5153,185 @@ end
 h.Unload=h.Destroy
 end)()
 
-return function(Library)
-	local playersService = game:GetService("Players")
-	local userInputService = game:GetService("UserInputService")
-	local guiService = game:GetService("GuiService")
+;(function()
+local V=h._visual
+local tw,mk=V.tw,V.mk
 
-	local localPlayer = playersService.LocalPlayer
-	local theme = Library.Theme
-	local fonts = Library.Fonts
-	local mk, tw = Library._visual.mk, Library._visual.tw
-	local WHITE = Color3.new(1, 1, 1)
-	local ICON_URL = "https://raw.githubusercontent.com/Footagesus/Icons/refs/heads/main/lucide/dist/Icons.lua"
+-- clickable profile card: hover lift, press, and a dialog with account info and copy buttons
+function V.profileClick(win)
+  local p=win._profile
+  if not p or p:GetAttribute('NU_click') then return end
+  p:SetAttribute('NU_click',true)
+  local sc=mk('UIScale',{Name='NU_profileScale',Scale=1},p)
+  local btn=mk('TextButton',{
+    Name='NU_profileBtn',Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Text='',
+    AutoButtonColor=false,ZIndex=(p.ZIndex or 1)+6},p)
+  local st=p:FindFirstChildOfClass('UIStroke')
+  btn.MouseEnter:Connect(function()
+    tw(p,{BackgroundColor3=u.Surface3},0.2)
+    if st then tw(st,{Transparency=0.1},0.2) end
+  end)
+  local function leave()
+    tw(p,{BackgroundColor3=u.Surface2},0.25)
+    if st then tw(st,{Transparency=0.45},0.25) end
+    tw(sc,{Scale=1},0.3,Enum.EasingStyle.Quint)
+  end
+  btn.MouseLeave:Connect(leave)
+  btn.MouseButton1Down:Connect(function() tw(sc,{Scale=0.97},0.08,Enum.EasingStyle.Quad) end)
+  btn.MouseButton1Up:Connect(function() tw(sc,{Scale=1},0.3,Enum.EasingStyle.Quint) end)
+  local function copied(text)
+    pcall(function() h:Copy(text) end)
+    pcall(function() h:Notify({Title='Copied',Content='Saved to your clipboard',Type='Success'}) end)
+  end
+  btn.MouseButton1Click:Connect(function()
+    if win._anonymous or win._destroyed then return end
+    local days=tonumber(g.AccountAge) or 0
+    local age=days>=365 and string.format('%.1f years',days/365) or (days..' days')
+    local shown=tostring(g.DisplayName or g.Name)
+    pcall(function()
+      win:Dialog({
+        Title=shown,Icon='user',
+        Content='@'..g.Name..'  \u{b7}  ID '..tostring(g.UserId)..'\nAccount age: '..age..'\nPlayers in server: '..#f:GetPlayers(),
+        Buttons={
+          {Title='Copy name',Callback=function() copied(g.Name) end},
+          {Title='Copy ID',Callback=function() copied(tostring(g.UserId)) end},
+          {Title='Close',Variant='Primary'},
+        },
+      })
+    end)
+  end)
+end
 
-	local pack
-	task.spawn(function()
-		local ok, result = pcall(function() return loadstring(game:HttpGet(ICON_URL))() end)
-		pack = ok and type(result) == "table" and result or false
-	end)
+-- Tab:SubTabs{ Tabs = { {Name=, Icon=, Build=function(sub) ... end}, ... }, Default = "Name" }
+-- A horizontal pill strip inside a tab page; each entry owns the elements its Build function creates.
+function K:SubTabs(opts)
+  local tab=self
+  local list=tab.List
+  if type(opts)~='table' or not list then return nil end
+  local defs=opts.Tabs or opts
+  local strip=mk('Frame',{
+    Name='NU_subtabs',Size=UDim2.new(1,0,0,46),BackgroundColor3=u.Surface2,BorderSizePixel=0,
+    LayoutOrder=tab:_nextOrder()},list)
+  strip:SetAttribute(i.ATTR_NO_DRAG,true)
+  mk('UICorner',{CornerRadius=UDim.new(0,11)},strip)
+  mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.45},strip)
+  mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(190,190,198)),Rotation=90},strip)
+  local scroller=mk('ScrollingFrame',{
+    Position=UDim2.fromOffset(6,6),Size=UDim2.new(1,-12,1,-12),BackgroundTransparency=1,BorderSizePixel=0,
+    ScrollBarThickness=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.X,
+    ScrollingDirection=Enum.ScrollingDirection.X},strip)
+  mk('UIListLayout',{
+    FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
+    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,4)},scroller)
 
-	local function setIcon(image, name)
-		task.spawn(function()
-			local waited = 0
-			while pack == nil and waited < 10 do waited += task.wait(0.1) end
-			if not pack then return end
-			local entry = (pack.Icons and pack.Icons[name]) or pack[name]
-			if type(entry) ~= "table" then return end
-			local sheet = entry.Image
-			if type(sheet) == "number" then sheet = "rbxassetid://" .. sheet end
-			image.Image = (pack.Spritesheets and pack.Spritesheets[tostring(sheet)]) or sheet
-			image.ImageRectOffset = entry.ImageRectPosition or Vector2.zero
-			image.ImageRectSize = entry.ImageRectSize or Vector2.zero
-		end)
-	end
+  local groups,order={}, {}
+  local obj={Tabs=groups}
+  local current
 
-	local function icon(parent, name, size, props)
-		local base = {
-			Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1,
-			ImageColor3 = theme.Muted, ScaleType = Enum.ScaleType.Fit,
-		}
-		for key, value in pairs(props or {}) do base[key] = value end
-		local image = mk("ImageLabel", base, parent)
-		setIcon(image, name)
-		return image
-	end
+  local function show(name)
+    if not groups[name] then return end
+    current=name
+    for _,nm in ipairs(order) do
+      local grp=groups[nm]
+      local sel=nm==name
+      tw(grp.btn,{BackgroundTransparency=sel and 0 or 1},0.25)
+      tw(grp.stroke,{Transparency=sel and 0.3 or 1},0.25)
+      tw(grp.label,{TextColor3=sel and u.Text or u.Muted},0.25)
+      if grp.icon then tw(grp.icon,{ImageColor3=sel and u.Accent or u.Muted},0.25) end
+      local delay=0
+      for _,c in ipairs(grp.kids) do
+        if c.Parent then
+          if not sel then
+            c.Visible=false
+          elseif c:GetAttribute(i.ATTR_HIDDEN)~=true then
+            if not c.Visible and h.Animations==true then
+              local s2=mk('UIScale',{Scale=0.95},c)
+              task.delay(delay,function()
+                tw(s2,{Scale=1},0.35,Enum.EasingStyle.Quint)
+                task.delay(0.4,function() if s2.Parent then s2:Destroy() end end)
+              end)
+              delay=delay+0.025
+            end
+            c.Visible=true
+          end
+        end
+      end
+    end
+  end
+  function obj:Select(name) show(name) end
+  function obj:Get() return current end
 
-	local function label(parent, props)
-		local base = {
-			BackgroundTransparency = 1, TextColor3 = theme.Text, TextSize = 13, FontFace = fonts.Medium,
-			TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
-		}
-		for key, value in pairs(props) do base[key] = value end
-		return mk("TextLabel", base, parent)
-	end
+  for idx,def in ipairs(defs) do
+    if type(def)=='table' then
+      local name=tostring(def.Name or def.Title or ('Tab '..idx))
+      local btn=mk('TextButton',{
+        Name='NU_sub_'..name,Size=UDim2.fromOffset(0,34),AutomaticSize=Enum.AutomaticSize.X,
+        BackgroundColor3=u.Surface3,BackgroundTransparency=1,BorderSizePixel=0,Text='',
+        AutoButtonColor=false,LayoutOrder=idx},scroller)
+      btn:SetAttribute(i.ATTR_NO_DRAG,true)
+      mk('UICorner',{CornerRadius=UDim.new(0,9)},btn)
+      local bst=mk('UIStroke',{Color=u.StrokeHover,Thickness=1,Transparency=1},btn)
+      mk('UIPadding',{PaddingLeft=UDim.new(0,14),PaddingRight=UDim.new(0,16)},btn)
+      mk('UIListLayout',{
+        FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
+        HorizontalAlignment=Enum.HorizontalAlignment.Center,SortOrder=Enum.SortOrder.LayoutOrder,
+        Padding=UDim.new(0,8)},btn)
+      local icon
+      if def.Icon and setIcon then
+        icon=mk('ImageLabel',{
+          Size=UDim2.fromOffset(15,15),BackgroundTransparency=1,ImageColor3=u.Muted,
+          ScaleType=Enum.ScaleType.Fit,LayoutOrder=1},btn)
+        if not setIcon(icon,def.Icon) then icon:Destroy() icon=nil end
+      end
+      local label=mk('TextLabel',{
+        Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
+        Text=name,TextSize=13,TextColor3=u.Muted,FontFace=w.Regular,LayoutOrder=2},btn)
+      local sc=mk('UIScale',{Scale=1},btn)
+      local grp={btn=btn,stroke=bst,label=label,icon=icon,kids={}}
+      groups[name]=grp
+      table.insert(order,name)
 
-	local function corner(parent, radius)
-		return mk("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
-	end
+      btn.MouseEnter:Connect(function()
+        if current~=name then
+          tw(btn,{BackgroundTransparency=0.6},0.2)
+          tw(label,{TextColor3=u.Text},0.2)
+        end
+      end)
+      btn.MouseLeave:Connect(function()
+        if current~=name then
+          tw(btn,{BackgroundTransparency=1},0.25)
+          tw(label,{TextColor3=u.Muted},0.25)
+        end
+        tw(sc,{Scale=1},0.3,Enum.EasingStyle.Quint)
+      end)
+      btn.MouseButton1Down:Connect(function() tw(sc,{Scale=0.95},0.08,Enum.EasingStyle.Quad) end)
+      btn.MouseButton1Up:Connect(function() tw(sc,{Scale=1},0.3,Enum.EasingStyle.Quint) end)
+      btn.MouseButton1Click:Connect(function() show(name) end)
 
-	-- soft top-to-bottom sheen and a rim that fades out; both multiply the base colour
-	local function finish(object, radius)
-		corner(object, radius)
-		mk("UIGradient", { Color = ColorSequence.new(WHITE, Color3.fromRGB(196, 196, 202)), Rotation = 90 }, object)
-		local stroke = mk("UIStroke", {
-			Color = theme.StrokeHover, Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		}, object)
-		mk("UIGradient", {
-			Color = ColorSequence.new(WHITE, Color3.fromRGB(120, 120, 128)),
-			Transparency = NumberSequence.new(0, 0.6), Rotation = 90,
-		}, stroke)
-		return stroke
-	end
-
-	local function mouse()
-		return userInputService:GetMouseLocation() - guiService:GetGuiInset()
-	end
-
-	local function inside(point, object)
-		local position, size = object.AbsolutePosition, object.AbsoluteSize
-		return point.X >= position.X and point.X <= position.X + size.X
-			and point.Y >= position.Y and point.Y <= position.Y + size.Y
-	end
-
-	local function isPress(input)
-		return input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-	end
-
-	local function hoverRim(button, stroke)
-		button.MouseEnter:Connect(function() tw(stroke, { Color = theme.Accent, Transparency = 0.1 }, 0.15) end)
-		button.MouseLeave:Connect(function() tw(stroke, { Color = theme.StrokeHover, Transparency = 0.35 }, 0.25) end)
-	end
-
-	local function squareButton(parent, name)
-		local button = mk("TextButton", {
-			Size = UDim2.fromOffset(38, 38), BackgroundColor3 = theme.Surface2,
-			BorderSizePixel = 0, Text = "", AutoButtonColor = false,
-		}, parent)
-		button:SetAttribute("NoDrag", true)
-		hoverRim(button, finish(button, 10))
-		local glyph = icon(button, name, 16, {
-			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		})
-		button.MouseEnter:Connect(function() tw(glyph, { ImageColor3 = theme.Text }, 0.15) end)
-		button.MouseLeave:Connect(function() tw(glyph, { ImageColor3 = theme.Muted }, 0.25) end)
-		return button
-	end
-
-	-- small popup that closes on any click outside it
-	local function dropMenu(window, anchor, items)
-		local panel = mk("Frame", {
-			Size = UDim2.fromOffset(180, 0), AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundColor3 = theme.Background, BorderSizePixel = 0, Visible = false, Active = true, ZIndex = 70,
-		}, window.Gui)
-		finish(panel, 10)
-		mk("UIPadding", {
-			PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5),
-			PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
-		}, panel)
-		mk("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, panel)
-		local pop = mk("UIScale", {}, panel)
-		table.insert(window._overlays, panel)
-
-		local open = false
-		local function place()
-			local position = anchor.AbsolutePosition - window.Gui.AbsolutePosition
-			panel.Position = UDim2.fromOffset(
-				position.X + anchor.AbsoluteSize.X - panel.AbsoluteSize.X, position.Y + anchor.AbsoluteSize.Y + 6)
-		end
-		local function set(state)
-			open = state
-			panel.Visible = state
-			if state then
-				place()
-				pop.Scale = 0.94
-				tw(pop, { Scale = 1 }, 0.2, Enum.EasingStyle.Quint)
-			end
-		end
-
-		for index, item in ipairs(items) do
-			local row = mk("TextButton", {
-				Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = theme.Surface3, BackgroundTransparency = 1,
-				BorderSizePixel = 0, Text = "", AutoButtonColor = false, LayoutOrder = index, ZIndex = 71,
-			}, panel)
-			corner(row, 7)
-			icon(row, item.Icon or "circle", 14, {
-				AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 72,
-			})
-			label(row, {
-				Position = UDim2.fromOffset(32, 0), Size = UDim2.new(1, -40, 1, 0), Text = item.Name, ZIndex = 72,
-			})
-			row.MouseEnter:Connect(function() tw(row, { BackgroundTransparency = 0.2 }, 0.1) end)
-			row.MouseLeave:Connect(function() tw(row, { BackgroundTransparency = 1 }, 0.15) end)
-			row.MouseButton1Click:Connect(function()
-				set(false)
-				local ok, err = pcall(item.Callback or function() end)
-				if not ok then warn("[Nucleus] menu " .. tostring(item.Name) .. ": " .. tostring(err)) end
-			end)
-		end
-
-		window:_listen("Began", function(input)
-			if open and isPress(input) then
-				local point = mouse()
-				if not inside(point, panel) and not inside(point, anchor) then set(false) end
-			end
-		end)
-		table.insert(window._frameSteps, function()
-			if not open then return end
-			if not window.Open or window.Minimized then set(false) return end
-			place()
-		end)
-		return function() set(not open) end
-	end
-
-	local function configMenu(window)
-		local function report(title, ok, detail)
-			window:Notify({
-				Title = title, Content = ok and "" or tostring(detail),
-				Type = ok and "Success" or "Error", Duration = 3,
-			})
-		end
-		return {
-			{ Name = "Save config", Icon = "save", Callback = function()
-				local ok, err = window:SaveConfig()
-				report(ok and "Config saved" or "Save failed", ok, err)
-			end },
-			{ Name = "Load config", Icon = "folder-open", Callback = function()
-				local ok, err = window:LoadConfig()
-				report(ok and "Config loaded" or "Load failed", ok, err)
-			end },
-			{ Name = "Copy config", Icon = "copy", Callback = function()
-				local text = window:ExportConfig()
-				if text then Library:Copy(text) end
-			end },
-			{ Name = "Reset to defaults", Icon = "rotate-ccw", Callback = function()
-				window:ResetConfig()
-				report("Settings reset", true)
-			end },
-		}
-	end
-
-	---Settings button, live search for this page and a menu button.
-	local function topBar(self, options)
-		options = type(options) == "table" and options or {}
-		local window = self.Window
-		local root = self._rootTab or self
-
-		local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1, LayoutOrder = 0 }, self.List)
-		bar:SetAttribute("NoDrag", true)
-
-		local settings = squareButton(bar, "settings")
-		settings.MouseButton1Click:Connect(function()
-			if options.Settings then
-				options.Settings()
-			else
-				window:SelectTab(options.SettingsTab or "Settings")
-			end
-		end)
-
-		local menu = squareButton(bar, "folder-archive")
-		menu.AnchorPoint, menu.Position = Vector2.new(1, 0), UDim2.new(1, 0, 0, 0)
-		local toggleMenu = dropMenu(window, menu, options.Menu or configMenu(window))
-		menu.MouseButton1Click:Connect(toggleMenu)
-
-		local field = mk("Frame", {
-			Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -92, 1, 0),
-			BackgroundColor3 = theme.Surface2, BorderSizePixel = 0,
-		}, bar)
-		local rim = finish(field, 10)
-		icon(field, "search", 15, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0) })
-		local box = mk("TextBox", {
-			Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -52, 1, 0), BackgroundTransparency = 1,
-			Text = "", PlaceholderText = options.Placeholder or "Search...", PlaceholderColor3 = theme.Muted,
-			TextColor3 = theme.Text, TextSize = 13, FontFace = fonts.Medium, ClearTextOnFocus = false,
-			TextXAlignment = Enum.TextXAlignment.Left,
-		}, field)
-		box.Focused:Connect(function() tw(rim, { Color = theme.Accent, Transparency = 0.1 }, 0.15) end)
-		box.FocusLost:Connect(function() tw(rim, { Color = theme.StrokeHover, Transparency = 0.35 }, 0.25) end)
-
-		local function apply(query)
-			query = string.lower(query)
-			root._nxQuery = query
-			for _, entry in ipairs(window._searchIndex) do
-				if entry.Tab == root and not entry.Element._destroyed then
-					local match = query == "" or string.find(string.lower(entry.Name), query, 1, true) ~= nil
-					entry.Frame.Visible = match and entry.Element.Visible ~= false
-				end
-			end
-			if root._nxRefresh then root._nxRefresh() end
-		end
-		box:GetPropertyChangedSignal("Text"):Connect(function()
-			local token = (box:GetAttribute("token") or 0) + 1
-			box:SetAttribute("token", token)
-			task.delay(options.Delay or 0.15, function()
-				if box.Parent and box:GetAttribute("token") == token then apply(box.Text) end
-			end)
-		end)
-		return { Frame = bar, Search = box, SetQuery = function(_, text) box.Text = tostring(text) end }
-	end
-
-	---Segmented tabs inside a page. Each returned sub tab takes the normal element methods.
-	local function subTabs(self, items, options)
-		options = type(options) == "table" and options or {}
-		local window = self.Window
-		local root = self._rootTab or self
-		local class = getmetatable(self)
-
-		local strip = mk("Frame", {
-			Size = UDim2.new(1, 0, 0, 42), BackgroundColor3 = theme.Surface2,
-			BorderSizePixel = 0, LayoutOrder = self:_nextOrder(),
-		}, self.List)
-		strip:SetAttribute("NoDrag", true)
-		finish(strip, 10)
-		mk("UIPadding", {
-			PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5),
-			PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
-		}, strip)
-		mk("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
-			SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4),
-		}, strip)
-
-		local object, entries, selected = {}, {}, nil
-		local function searching() return (root._nxQuery or "") ~= "" end
-
-		local function select(target)
-			selected = target
-			for _, entry in ipairs(entries) do
-				local on = entry == target
-				entry.Container.Visible = on or searching()
-				tw(entry.Button, { BackgroundTransparency = on and 0 or 1 }, 0.18)
-				tw(entry.Rim, { Transparency = on and 0.25 or 1 }, 0.18)
-				tw(entry.Label, { TextColor3 = on and theme.Text or theme.Muted }, 0.18)
-				if entry.Icon then tw(entry.Icon, { ImageColor3 = on and theme.Accent or theme.Muted }, 0.18) end
-			end
-			window._controlsDirty = true
-		end
-		root._nxRefresh = function() if selected then select(selected) end end
-
-		for index, item in ipairs(items) do
-			local name = type(item) == "table" and item.Name or tostring(item)
-			local button = mk("TextButton", {
-				Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = theme.Surface3,
-				BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false, LayoutOrder = index,
-			}, strip)
-			button:SetAttribute("NoDrag", true)
-			corner(button, 8)
-			mk("UIGradient", { Color = ColorSequence.new(WHITE, Color3.fromRGB(190, 190, 196)), Rotation = 90 }, button)
-			local rim = mk("UIStroke", {
-				Color = theme.StrokeHover, Transparency = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			}, button)
-			mk("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, button)
-			mk("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
-				SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8),
-			}, button)
-			local glyph
-			if type(item) == "table" and item.Icon then
-				glyph = icon(button, item.Icon, 14, { LayoutOrder = 1 })
-			end
-			local text = label(button, {
-				Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2,
-				Text = name, TextColor3 = theme.Muted, TextTruncate = Enum.TextTruncate.None,
-			})
-
-			local container = mk("Frame", {
-				Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
-				Visible = false, LayoutOrder = self:_nextOrder(),
-			}, self.List)
-			mk("UIListLayout", {
-				SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, Library.Appearance.Spacing),
-			}, container)
-
-			local sub = setmetatable({
-				Name = name, Window = window, List = container, _order = 0,
-				_rootTab = root, _parentGroup = self._groupElement,
-			}, class)
-			local entry = { Button = button, Rim = rim, Label = text, Icon = glyph, Container = container, Tab = sub }
-			sub.Select = function() select(entry) end
-			table.insert(entries, entry)
-			object[index], object[name] = sub, sub
-
-			button.MouseButton1Click:Connect(function() select(entry) end)
-			button.MouseEnter:Connect(function()
-				if selected ~= entry then tw(text, { TextColor3 = theme.Text }, 0.12) end
-			end)
-			button.MouseLeave:Connect(function()
-				if selected ~= entry then tw(text, { TextColor3 = theme.Muted }, 0.2) end
-			end)
-		end
-		function object:Select(which)
-			for index, entry in ipairs(entries) do
-				if index == which or entry.Tab.Name == which then select(entry) end
-			end
-		end
-		if entries[1] then select(entries[options.Default and entries[options.Default] or 1]) end
-		return object
-	end
-
-	local function installMethods(class)
-		if type(class) ~= "table" or class.NX_topbar then return end
-		class.NX_topbar = true
-		class.TopBar, class.CreateTopBar = topBar, topBar
-		class.SubTabs, class.CreateSubTabs = subTabs, subTabs
-	end
-
-	-- clicking the profile card opens a small panel above it
-	local function profile(window)
-		local card = window._profile
-		if not card then return end
-		local panel = mk("Frame", {
-			AnchorPoint = Vector2.new(0, 1), Size = UDim2.fromOffset(232, 0), AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundColor3 = theme.Background, BorderSizePixel = 0, Visible = false, Active = true, ZIndex = 70,
-		}, window.Gui)
-		finish(panel, 12)
-		mk("UIPadding", {
-			PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12),
-			PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12),
-		}, panel)
-		mk("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 10) }, panel)
-		local pop = mk("UIScale", {}, panel)
-		table.insert(window._overlays, panel)
-
-		local head = mk("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, LayoutOrder = 1 }, panel)
-		local avatar = mk("ImageLabel", {
-			Size = UDim2.fromOffset(44, 44), BackgroundColor3 = theme.Surface3, BorderSizePixel = 0, ZIndex = 71,
-		}, head)
-		corner(avatar, 22)
-		local ring = mk("UIStroke", { Thickness = 2, Color = WHITE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, avatar)
-		mk("UIGradient", { Color = ColorSequence.new(theme.Accent, theme.Surface3), Rotation = 45 }, ring)
-		task.spawn(function()
-			local ok, image = pcall(playersService.GetUserThumbnailAsync, playersService, localPlayer.UserId,
-				Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
-			if ok and avatar.Parent then avatar.Image = image end
-		end)
-		label(head, {
-			Position = UDim2.fromOffset(54, 4), Size = UDim2.new(1, -54, 0, 18), TextSize = 14,
-			FontFace = fonts.Bold, Text = localPlayer.DisplayName, ZIndex = 71,
-		})
-		label(head, {
-			Position = UDim2.fromOffset(54, 24), Size = UDim2.new(1, -54, 0, 16), TextSize = 12,
-			TextColor3 = theme.Muted, Text = "@" .. localPlayer.Name .. "  \u{b7}  " .. localPlayer.AccountAge .. " days",
-			ZIndex = 71,
-		})
-
-		local percent, dragging = math.floor(window:GetScale() * 100 + 0.5), false
-		local sizeRow = mk("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = 2 }, panel)
-		label(sizeRow, { Size = UDim2.new(0.6, 0, 0, 16), Text = "Menu size", TextSize = 12, ZIndex = 71 })
-		local readout = label(sizeRow, {
-			AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 0, 16),
-			TextXAlignment = Enum.TextXAlignment.Right, TextSize = 12, TextColor3 = theme.Accent, ZIndex = 71, Text = "",
-		})
-		local track = mk("TextButton", {
-			Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = theme.Surface3,
-			BorderSizePixel = 0, Text = "", AutoButtonColor = false, ZIndex = 71,
-		}, sizeRow)
-		corner(track, 3)
-		local fill = mk("Frame", { BackgroundColor3 = theme.Accent, BorderSizePixel = 0, ZIndex = 72 }, track)
-		corner(fill, 3)
-		mk("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(130, 130, 140), WHITE) }, fill)
-		local function render()
-			readout.Text = percent .. "%"
-			fill.Size = UDim2.fromScale((percent - 50) / 100, 1)
-		end
-		local function setFrom(x)
-			percent = math.floor(50 + math.clamp((x - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1) * 100 + 0.5)
-			render()
-		end
-		track.InputBegan:Connect(function(input)
-			if isPress(input) then dragging = true setFrom(mouse().X) end
-		end)
-		window:_listen("Changed", function() if dragging then setFrom(mouse().X) end end)
-		-- applied on release so the panel does not move under the cursor
-		window:_listen("Ended", function(input)
-			if dragging and isPress(input) then
-				dragging = false
-				window:SetScale(percent / 100)
-			end
-		end)
-
-		local function action(text, order, callback)
-			local button = mk("TextButton", {
-				Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = theme.Surface2, BorderSizePixel = 0,
-				Text = text, TextColor3 = theme.Text, TextSize = 12, FontFace = fonts.Medium,
-				AutoButtonColor = false, LayoutOrder = order, ZIndex = 71,
-			}, panel)
-			hoverRim(button, finish(button, 8))
-			button.MouseButton1Click:Connect(callback)
-			return button
-		end
-		local hidden = false
-		local anonymous
-		anonymous = action("Hide my name", 3, function()
-			hidden = not hidden
-			window:SetAnonymous(hidden)
-			anonymous.Text = hidden and "Show my name" or "Hide my name"
-		end)
-		action("Copy user ID", 4, function() Library:Copy(tostring(localPlayer.UserId)) end)
-
-		local chevron = icon(card, "chevron-up", 14, {
-			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), ZIndex = 6,
-		})
-		local open = false
-		local function set(state)
-			open = state
-			panel.Visible = state
-			tw(chevron, { Rotation = state and 180 or 0 }, 0.2)
-			if state then
-				percent = math.floor(window:GetScale() * 100 + 0.5)
-				render()
-				pop.Scale = 0.94
-				tw(pop, { Scale = 1 }, 0.2, Enum.EasingStyle.Quint)
-			end
-		end
-		local button = mk("TextButton", {
-			Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 8,
-		}, card)
-		button:SetAttribute("NoDrag", true)
-		button.MouseButton1Click:Connect(function() set(not open) end)
-
-		window:_listen("Began", function(input)
-			if open and isPress(input) then
-				local point = mouse()
-				if not inside(point, panel) and not inside(point, card) then set(false) end
-			end
-		end)
-		table.insert(window._frameSteps, function()
-			if not open then return end
-			if not window.Open or window.Minimized then set(false) return end
-			local position = card.AbsolutePosition - window.Gui.AbsolutePosition
-			panel.Position = UDim2.fromOffset(position.X, position.Y - 8)
-		end)
-	end
-
-	local function hook(window)
-		local class = getmetatable(window)
-		if class and not class.NX_topbar then
-			class.NX_topbar = true
-			for _, name in ipairs({ "Tab", "CreateTab" }) do
-				local original = class[name]
-				class[name] = function(self, ...)
-					local tab = original(self, ...)
-					if type(tab) == "table" then installMethods(getmetatable(tab)) end
-					return tab
-				end
-			end
-		end
-		for _, tab in ipairs(window.Tabs) do installMethods(getmetatable(tab)) end
-	end
-
-	for _, name in ipairs({ "Window", "CreateWindow" }) do
-		local original = Library[name]
-		Library[name] = function(...)
-			local window = original(...)
-			pcall(hook, window)
-			task.defer(function()
-				local ok, err = pcall(profile, window)
-				if not ok then warn("[Nucleus topbar] " .. tostring(err)) end
-			end)
-			return window
-		end
-	end
+      -- build: elements made through the proxy land on this tab's list and are recorded for this entry
+      if type(def.Build)=='function' then
+        local proxy=setmetatable({},{__index=tab})
+        proxy._nextOrder=function() return tab:_nextOrder() end
+        proxy._rootTab=tab
+        local before={}
+        for _,c in ipairs(list:GetChildren()) do before[c]=true end
+        local ok,err=pcall(def.Build,proxy)
+        if not ok then warn('[Nucleus] SubTabs "'..name..'": '..tostring(err)) end
+        for _,c in ipairs(list:GetChildren()) do
+          if not before[c] and c:IsA('GuiObject') then table.insert(grp.kids,c) end
+        end
+      end
+    end
+  end
+  local first=opts.Default and tostring(opts.Default) or order[1]
+  if first then
+    -- hide everything first, then select without a pop
+    local saved=h.Animations
+    for _,nm in ipairs(order) do for _,c in ipairs(groups[nm].kids) do c.Visible=false end end
+    show(first)
+  end
+  return obj
+end
+end)()
 
 return h
