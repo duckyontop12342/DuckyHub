@@ -4595,48 +4595,20 @@ end)()
 
 ;(function()
 local V=h._visual
-local mk=V.mk
--- sidebar subtitle (version): slim pill with a static accent dot; dot and text share one centred row
+-- sidebar subtitle: plain grey bold text under the title, left edge shared with the title
 function V.top(win)
   local sub=win._subtitleLabel
   pcall(function()
-    if not sub or sub:GetAttribute('NU_pill') or sub.Text=='' then return end
-    sub:SetAttribute('NU_pill',true)
-    local pill=mk('Frame',{
-      Name='NU_versionPill',Position=sub.Position,Size=UDim2.fromOffset(0,h.PillHeight or 13),
-      AutomaticSize=Enum.AutomaticSize.X,BackgroundColor3=u.Surface3,BorderSizePixel=0},sub.Parent)
-    mk('UICorner',{CornerRadius=UDim.new(1,0)},pill)
-    mk('UIPadding',{PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,9)},pill)
-    mk('UIListLayout',{
-      FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
-      HorizontalAlignment=Enum.HorizontalAlignment.Left,SortOrder=Enum.SortOrder.LayoutOrder,
-      Padding=UDim.new(0,5)},pill)
-    mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(165,165,172)),Rotation=90},pill)
-    local st=mk('UIStroke',{Color=Color3.fromRGB(255,255,255),Thickness=1,Transparency=0.5},pill)
-    local sg=mk('UIGradient',{
-      Color=ColorSequence.new(u.Accent,Color3.fromRGB(120,120,130)),
-      Transparency=NumberSequence.new(0,0.5),Rotation=0},st)
-    if h.Animations==true then
-      a:Create(sg,TweenInfo.new(6,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1,false),{Rotation=360}):Play()
-    end
-    local dot=mk('Frame',{
-      Size=UDim2.fromOffset(5,5),BackgroundColor3=u.Accent,BorderSizePixel=0,LayoutOrder=1},pill)
-    mk('UICorner',{CornerRadius=UDim.new(1,0)},dot)
-    -- the original subtitle label moves into the pill, text unchanged (not bold)
-    sub.Parent=pill
-    sub.LayoutOrder=2
-    sub.Position=UDim2.new()
-    sub.AutomaticSize=Enum.AutomaticSize.X
-    sub.Size=UDim2.fromOffset(0,h.PillHeight or 13)
-    sub.TextSize=10
+    if not sub or sub:GetAttribute('NU_sub') then return end
+    sub:SetAttribute('NU_sub',true)
+    sub.AutomaticSize=Enum.AutomaticSize.None
+    sub.TextSize=12
+    sub.TextColor3=Color3.fromRGB(138,138,146)
     sub.TextXAlignment=Enum.TextXAlignment.Left
     sub.TextYAlignment=Enum.TextYAlignment.Center
-    sub.TextTruncate=Enum.TextTruncate.None
-    win._subPill=pill
+    sub.TextTruncate=Enum.TextTruncate.AtEnd
+    pcall(function() sub.FontFace=Font.new(sub.FontFace.Family,Enum.FontWeight.Bold) end)
     V.layoutHeader(win)
-    local function sync() pill.Visible=sub.Visible and sub.Text~='' end
-    sub:GetPropertyChangedSignal('Visible'):Connect(sync)
-    sub:GetPropertyChangedSignal('Text'):Connect(sync)
   end)
 end
 end)()
@@ -4998,15 +4970,12 @@ function V.layoutHeader(win)
   local ly=win._logoY or logo.Position.Y.Offset
   local ln=logo.Size.Y.Offset
   local x=win._logoX or win._titleLabel.Position.X.Offset
-  local pill=win._subPill
-  if pill then
-    local ph=h.PillHeight or 13
-    local pillY=math.max(ly+ln-ph-2,ly+19)+(h.PillYOffset or 0)
-    win._titleLabel.Position=UDim2.fromOffset(x,ly-1)
-    pill.Position=UDim2.fromOffset(x+(h.PillXOffset or 2),pillY)
-  else
-    win._titleLabel.Position=UDim2.fromOffset(x,16)
-    if win._subtitleLabel then win._subtitleLabel.Position=UDim2.fromOffset(x,36) end
+  local top=ly+math.floor((ln-34)/2)+(h.HeaderYOffset or 0)
+  win._titleLabel.Position=UDim2.fromOffset(x,top)
+  local sub=win._subtitleLabel
+  if sub then
+    sub.Position=UDim2.fromOffset(x,top+19)
+    sub.Size=UDim2.new(1,-(x+4),0,14)
   end
 end
 function aa:SetLogoSize(n) V.logoSize(self,n) end
