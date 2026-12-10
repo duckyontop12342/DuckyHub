@@ -1603,7 +1603,7 @@ ah)self.Root.Position=UDim2.fromOffset(math.floor(ai.X+0.5),math.floor(ai.Y+0.5)
 or UDim2.fromScale(0.5,0.5)end local function revealElement(ac,ad,ae)if not ac.
 Visible and not ae then return end ac.Visible=false task.delay(ad,function()if
 not ac.Parent or ac:GetAttribute(i.ATTR_HIDDEN)then return end local af=create(
-'UIScale',{Scale=0.94,Parent=ac})ac.Visible=true tween(af,{Scale=1},0.4,Enum.
+'UIScale',{Scale=0.99,Parent=ac})ac.Visible=true tween(af,{Scale=1},0.4,Enum.
 EasingStyle.Quint)task.delay(0.4,function()af:Destroy()end)end)end function aa:
 _revealCards(ac,ad)if ac._revealed then return end ac._revealed=true if
 instantUI()then return end local ae=0 for af,ah in ipairs(ac.List:GetChildren())
@@ -4719,14 +4719,7 @@ function K:Section(...)
         if open then
           if c:GetAttribute(i.ATTR_HIDDEN)~=true then
             c.Visible=true
-            if h.Animations==true then
-              local sc=mk('UIScale',{Scale=0.94},c)
-              task.delay(delay,function()
-                tw(sc,{Scale=1},0.35,Enum.EasingStyle.Quint)
-                task.delay(0.4,function() if sc.Parent then sc:Destroy() end end)
-              end)
-              delay=delay+0.025
-            end
+            if V.fadeIn then V.fadeIn(c,delay,0.3) delay=delay+0.025 end
           end
         else
           c.Visible=false
@@ -4753,27 +4746,36 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
--- minimize: the window sinks (smaller, up a little, fading) and the mini bar rises into its place.
--- restore: the bar draws in, then the window settles back from slightly below.
+-- minimize: the window collapses toward its own top-left corner, which is exactly where the mini bar appears,
+-- so one continuous motion hands over from window to bar. Restore plays the same motion backwards.
+-- Touch devices keep the library's instant behaviour.
 local origMin=aa.Minimize
-local LIFT=18
+local END=0.16 -- how small the window gets before the bar takes over (fraction of its size)
+-- keep the window's top-left fixed while its scale changes by ratio r (Root is anchored, UIScale grows from the anchor)
+local function pinned(root,pos,size,r)
+  local ap=root.AnchorPoint
+  return pos+UDim2.fromOffset(ap.X*size.X*(r-1),ap.Y*size.Y*(r-1))
+end
 function aa:Minimize(m)
   if m==nil then m=not self.Minimized end
   m=m==true
-  if h.Animations~=true or self._destroyed or not self._introDone or self._minAnim
+  if h.Animations~=true or h.Touch or self._destroyed or not self._introDone or self._minAnim
      or m==(self.Minimized==true) or (m and not self.Open) then
     return origMin(self,m)
   end
   local scale,fit,root=self.Scale,(self._fitScale or 1),self.Root
+  local T=0.4
   if m then
     self._minAnim=true
     local home=root.Position
-    tw(scale,{Scale=fit*0.86},0.34,Enum.EasingStyle.Quint)
-    tw(root,{Position=home-UDim2.fromOffset(0,LIFT)},0.34,Enum.EasingStyle.Quint)
-    self:_fadeOut(0.3)
-    tw(self.BodyStroke,{Transparency=1},0.25)
-    tw(self.Shadow,{ImageTransparency=1},0.3)
-    task.delay(0.36,function()
+    local size=root.AbsoluteSize
+    self._minSize=size
+    tw(scale,{Scale=fit*END},T,Enum.EasingStyle.Quint)
+    tw(root,{Position=pinned(root,home,size,END)},T,Enum.EasingStyle.Quint)
+    self:_fadeOut(T*0.8)
+    tw(self.BodyStroke,{Transparency=1},T*0.6)
+    tw(self.Shadow,{ImageTransparency=1},T*0.6)
+    task.delay(T*1.3+0.02,function()
       self._minAnim=nil
       if self._destroyed then return end
       root.Position=home
@@ -4783,33 +4785,18 @@ function aa:Minimize(m)
       self.Shadow.ImageTransparency=0.6
       pcall(function()
         local bar=self._miniBarFrame
-        if not bar then return end
-        local rest=bar.Position
-        bar.Position=rest+UDim2.fromOffset(0,-LIFT)
-        local sc=bar:FindFirstChild('NU_pop') or mk('UIScale',{Name='NU_pop'},bar)
-        sc.Scale=0.8
-        V.fadeIn(bar,0,0.35)
-        tw(bar,{Position=rest},0.45,Enum.EasingStyle.Quint)
-        tw(sc,{Scale=1},0.45,Enum.EasingStyle.Quint)
+        if bar and V.fadeIn then V.fadeIn(bar,0,0.25) end
       end)
     end)
   else
-    self._minAnim=true
-    local bar=self._miniBarFrame
-    local sc=bar and (bar:FindFirstChild('NU_pop') or mk('UIScale',{Name='NU_pop'},bar))
-    if sc then tw(sc,{Scale=0.85},0.18,Enum.EasingStyle.Quint) end
-    task.delay(0.16,function()
-      self._minAnim=nil
-      if self._destroyed then return end
-      if sc then sc.Scale=1 end
-      origMin(self,false)
-      local rest=root.Position
-      root.Position=rest+UDim2.fromOffset(0,LIFT)
-      scale.Scale=fit*0.88
-      tw(root,{Position=rest},0.5,Enum.EasingStyle.Quint)
-      tw(scale,{Scale=fit},0.5,Enum.EasingStyle.Quint)
-      self:_fadeIn(0.32)
-    end)
+    local size=self._minSize or root.AbsoluteSize
+    origMin(self,false)
+    local rest=root.Position
+    scale.Scale=fit*END
+    root.Position=pinned(root,rest,size,END)
+    tw(scale,{Scale=fit},T,Enum.EasingStyle.Quint)
+    tw(root,{Position=rest},T,Enum.EasingStyle.Quint)
+    self:_fadeIn(T*0.8)
   end
 end
 end)()
@@ -5229,14 +5216,14 @@ function K:SubTabs(opts)
   local defs=opts.Tabs or opts
   local win=tab.Window
   local strip=mk('Frame',{
-    Name='NU_subtabs',Size=UDim2.new(1,0,0,46),BackgroundColor3=u.Surface,BorderSizePixel=0,
+    Name='NU_subtabs',Size=UDim2.new(1,0,0,h.Touch and 54 or 46),BackgroundColor3=u.Surface,BorderSizePixel=0,
     LayoutOrder=tab:_nextOrder()},list)
   strip:SetAttribute(i.ATTR_NO_DRAG,true)
   mk('UICorner',{CornerRadius=UDim.new(0,12)},strip)
   mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.35},strip)
   -- sliding pill, drawn behind the buttons; same look as the sidebar's selected-tab pill
   local ind=mk('Frame',{
-    Name='NU_subPill',Position=UDim2.fromOffset(6,6),Size=UDim2.fromOffset(0,34),
+    Name='NU_subPill',Position=UDim2.fromOffset(6,6),Size=UDim2.fromOffset(0,h.Touch and 42 or 34),
     BackgroundColor3=u.Surface3,BorderSizePixel=0,ZIndex=1,Visible=false},strip)
   mk('UICorner',{CornerRadius=UDim.new(0,10)},ind)
   local ist=mk('UIStroke',{Color=u.StrokeHover or u.Stroke,Thickness=1,Transparency=0.2},ind)
@@ -5245,7 +5232,8 @@ function K:SubTabs(opts)
   local scroller=mk('ScrollingFrame',{
     Position=UDim2.fromOffset(6,6),Size=UDim2.new(1,-12,1,-12),BackgroundTransparency=1,BorderSizePixel=0,
     ScrollBarThickness=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.X,
-    ScrollingDirection=Enum.ScrollingDirection.X,ZIndex=2},strip)
+    ScrollingDirection=Enum.ScrollingDirection.X,ZIndex=2,ScrollingEnabled=true},strip)
+  scroller:SetAttribute(i.ATTR_NO_DRAG,true)
   local layout=mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
     SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,4)},scroller)
@@ -5292,15 +5280,9 @@ function K:SubTabs(opts)
             c.Visible=false
           elseif not grp.userHidden[c] then
             c:SetAttribute(i.ATTR_HIDDEN,false)
-            if not c.Visible and h.Animations==true then
-              local s2=mk('UIScale',{Scale=0.95},c)
-              task.delay(delay,function()
-                tw(s2,{Scale=1},0.35,Enum.EasingStyle.Quint)
-                task.delay(0.4,function() if s2.Parent then s2:Destroy() end end)
-              end)
-              delay=delay+0.025
-            end
+            local wasHidden=not c.Visible
             c.Visible=true
+            if wasHidden and V.fadeIn then V.fadeIn(c,delay,0.3) delay=delay+0.03 end
           end
         end
       end
@@ -5313,7 +5295,7 @@ function K:SubTabs(opts)
     if type(def)=='table' then
       local name=tostring(def.Name or def.Title or ('Tab '..idx))
       local btn=mk('TextButton',{
-        Name='NU_sub_'..name,Size=UDim2.fromOffset(0,34),AutomaticSize=Enum.AutomaticSize.X,
+        Name='NU_sub_'..name,Size=UDim2.fromOffset(0,h.Touch and 42 or 34),AutomaticSize=Enum.AutomaticSize.X,
         BackgroundTransparency=1,BorderSizePixel=0,Text='',AutoButtonColor=false,LayoutOrder=idx,ZIndex=3},scroller)
       btn:SetAttribute(i.ATTR_NO_DRAG,true)
       mk('UIPadding',{PaddingLeft=UDim.new(0,16),PaddingRight=UDim.new(0,18)},btn)
@@ -5330,7 +5312,7 @@ function K:SubTabs(opts)
       end
       local label=mk('TextLabel',{
         Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
-        Text=name,TextSize=13,TextColor3=u.Muted,FontFace=w.Regular,LayoutOrder=2,ZIndex=3},btn)
+        Text=name,TextSize=h.Touch and 14 or 13,TextColor3=u.Muted,FontFace=w.Regular,LayoutOrder=2,ZIndex=3},btn)
       local grp={btn=btn,label=label,icon=icon,kids={},userHidden={}}
       groups[name]=grp
       table.insert(order,name)
@@ -5447,7 +5429,7 @@ local IMG={ImageLabel=true,ImageButton=true}
 
 -- soft fade-in of a gui object and everything inside it, after an optional delay
 function V.fadeIn(root,delay,dur)
-  if not root or h.Animations~=true then return end
+  if not root or h.Animations~=true or h.Touch then return end
   local items={}
   local function add(o)
     if o:IsA('UIStroke') then
@@ -5474,7 +5456,7 @@ local origSelect=aa.SelectTab
 function aa:SelectTab(...)
   local r=origSelect(self,...)
   pcall(function()
-    if h.Animations~=true or not self._introDone then return end
+    if h.Animations~=true or h.Touch or not self._introDone then return end
     local layer=self._inLayer
     if layer and layer.Visible then
       layer.Position=UDim2.fromOffset(0,28)
@@ -5500,7 +5482,7 @@ local origIntro=aa._playIntro
 function aa:_playIntro(loader)
   local first=not self._introDone
   local r=origIntro(self,loader)
-  if first and h.Animations==true then
+  if first and h.Animations==true and not h.Touch then
     pcall(function()
       local n=#self.Tabs
       for idx,t in ipairs(self.Tabs) do
