@@ -4745,13 +4745,13 @@ end)()
 
 ;(function()
 local V=h._visual
-local tw,mk=V.tw,V.mk
--- minimize: the window collapses toward its own top-left corner, which is exactly where the mini bar appears,
--- so one continuous motion hands over from window to bar. Restore plays the same motion backwards.
--- Touch devices keep the library's instant behaviour.
+local tw=V.tw
+-- minimize: the window collapses toward its own top-left corner, which is where the mini bar appears.
+-- restore plays the same motion backwards. Touch devices keep the library's instant behaviour.
 local origMin=aa.Minimize
-local END=0.16 -- how small the window gets before the bar takes over (fraction of its size)
--- keep the window's top-left fixed while its scale changes by ratio r (Root is anchored, UIScale grows from the anchor)
+local END=0.16
+local T=0.4
+-- keep the top-left corner fixed while the window scales by ratio r (Root is anchored, so UIScale grows from the anchor)
 local function pinned(root,pos,size,r)
   local ap=root.AnchorPoint
   return pos+UDim2.fromOffset(ap.X*size.X*(r-1),ap.Y*size.Y*(r-1))
@@ -4759,44 +4759,56 @@ end
 function aa:Minimize(m)
   if m==nil then m=not self.Minimized end
   m=m==true
-  if h.Animations~=true or h.Touch or self._destroyed or not self._introDone or self._minAnim
+  if self._minAnim then return end -- ignore taps while a minimize or restore is playing
+  if h.Animations~=true or h.Touch or self._destroyed or not self._introDone
      or m==(self.Minimized==true) or (m and not self.Open) then
     return origMin(self,m)
   end
-  local scale,fit,root=self.Scale,(self._fitScale or 1),self.Root
-  local T=0.4
-  if m then
-    self._minAnim=true
-    local home=root.Position
-    local size=root.AbsoluteSize
-    self._minSize=size
-    tw(scale,{Scale=fit*END},T,Enum.EasingStyle.Quint)
-    tw(root,{Position=pinned(root,home,size,END)},T,Enum.EasingStyle.Quint)
-    self:_fadeOut(T*0.8)
-    tw(self.BodyStroke,{Transparency=1},T*0.6)
-    tw(self.Shadow,{ImageTransparency=1},T*0.6)
-    task.delay(T*1.3+0.02,function()
-      self._minAnim=nil
-      if self._destroyed then return end
-      root.Position=home
-      origMin(self,true)
-      scale.Scale=fit
-      self.BodyStroke.Transparency=0
-      self.Shadow.ImageTransparency=0.6
-      pcall(function()
-        local bar=self._miniBarFrame
-        if bar and V.fadeIn then V.fadeIn(bar,0,0.25) end
+  local scale,root=self.Scale,self.Root
+  local ok=pcall(function()
+    if m then
+      local fit=scale.Scale
+      local home=root.Position
+      local size=root.AbsoluteSize
+      self._minAnim=true
+      self._minFit,self._minSize=fit,size
+      tw(scale,{Scale=fit*END},T,Enum.EasingStyle.Quint)
+      tw(root,{Position=pinned(root,home,size,END)},T,Enum.EasingStyle.Quint)
+      self:_fadeOut(T*0.8)
+      tw(self.BodyStroke,{Transparency=1},T*0.6)
+      tw(self.Shadow,{ImageTransparency=1},T*0.6)
+      task.delay(T*1.3+0.03,function()
+        self._minAnim=nil
+        if self._destroyed then return end
+        root.Position=home
+        origMin(self,true)
+        scale.Scale=fit
+        self.BodyStroke.Transparency=0
+        self.Shadow.ImageTransparency=0.6
       end)
-    end)
-  else
-    local size=self._minSize or root.AbsoluteSize
-    origMin(self,false)
-    local rest=root.Position
-    scale.Scale=fit*END
-    root.Position=pinned(root,rest,size,END)
-    tw(scale,{Scale=fit},T,Enum.EasingStyle.Quint)
-    tw(root,{Position=rest},T,Enum.EasingStyle.Quint)
-    self:_fadeIn(T*0.8)
+    else
+      local fit=self._minFit or scale.Scale
+      local size=self._minSize or root.AbsoluteSize
+      self._minAnim=true
+      origMin(self,false)
+      local rest=root.Position
+      scale.Scale=fit*END
+      root.Position=pinned(root,rest,size,END)
+      tw(scale,{Scale=fit},T,Enum.EasingStyle.Quint)
+      tw(root,{Position=rest},T,Enum.EasingStyle.Quint)
+      self:_fadeIn(T*0.8)
+      task.delay(T*1.3+0.03,function()
+        self._minAnim=nil
+        if self._destroyed then return end
+        scale.Scale=fit
+        root.Position=rest
+      end)
+    end
+  end)
+  if not ok then
+    -- never leave the window stuck half-way: drop the animation state and run the plain version
+    self._minAnim=nil
+    if self.Minimized~=m then origMin(self,m) end
   end
 end
 end)()
