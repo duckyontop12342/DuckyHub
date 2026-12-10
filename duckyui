@@ -4549,7 +4549,7 @@ function aa:_showLoader(opts)
       if not before[c] and c:IsA('GuiObject') and c.ZIndex==10 then box=c end
     end
     if not box then return end
-    box.Size=UDim2.fromOffset(320,140)
+    box.Size=UDim2.fromOffset(320,152)
     mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(180,180,188)),Rotation=90},box)
     local bar,fill
     for _,c in ipairs(box:GetChildren()) do
@@ -4566,8 +4566,8 @@ function aa:_showLoader(opts)
     if labels[1] then V.type(labels[1],labels[1].Text,0.035) end
     if bar and fill then
       local pct=mk('TextLabel',{
-        AnchorPoint=Vector2.new(1,1),Position=UDim2.new(1,-24,1,-38),Size=UDim2.fromOffset(60,14),
-        BackgroundTransparency=1,Text='0%',TextSize=11,TextColor3=u.Muted,
+        AnchorPoint=Vector2.new(1,1),Position=UDim2.new(1,-24,1,-40),Size=UDim2.fromOffset(60,14),
+        BackgroundTransparency=1,Text='0%',TextSize=12,TextColor3=u.Text,
         TextXAlignment=Enum.TextXAlignment.Right,FontFace=w.Regular,ZIndex=11},box)
       task.spawn(function()
         while box.Parent and fill.Parent do
@@ -4618,8 +4618,8 @@ function aa:_showLoader(opts)
       local steps=(type(opts)=='table' and type(opts.LoadingSteps)=='table' and #opts.LoadingSteps>0) and #opts.LoadingSteps or 3
       local idx=1
       local stepLbl=mk('TextLabel',{
-        Position=UDim2.new(0,24,1,-38),Size=UDim2.fromOffset(120,14),BackgroundTransparency=1,
-        Text='Step 1 of '..steps,TextSize=11,TextColor3=u.Muted,
+        AnchorPoint=Vector2.new(0,1),Position=UDim2.new(0,24,1,-40),Size=UDim2.fromOffset(140,14),BackgroundTransparency=1,
+        Text='Step 1 of '..steps,TextSize=12,TextColor3=u.Muted,
         TextXAlignment=Enum.TextXAlignment.Left,FontFace=w.Regular,ZIndex=11},box)
       status:GetPropertyChangedSignal('Text'):Connect(function()
         idx=math.min(idx+1,steps)
@@ -5270,6 +5270,7 @@ function K:SubTabs(opts)
         AutoButtonColor=false,LayoutOrder=idx},scroller)
       btn:SetAttribute(i.ATTR_NO_DRAG,true)
       mk('UICorner',{CornerRadius=UDim.new(0,9)},btn)
+      mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(165,165,174)),Rotation=90},btn)
       local bst=mk('UIStroke',{Color=u.StrokeHover,Thickness=1,Transparency=1},btn)
       mk('UIPadding',{PaddingLeft=UDim.new(0,14),PaddingRight=UDim.new(0,16)},btn)
       mk('UIListLayout',{
@@ -5310,7 +5311,10 @@ function K:SubTabs(opts)
 
       -- build: elements made through the proxy land on this tab's list and are recorded for this entry
       if type(def.Build)=='function' then
-        local proxy=setmetatable({},{__index=tab})
+        -- the library rejects any self whose metatable is not K, so the proxy is a K-instance copy of the tab
+        local proxy={}
+        for k,v in pairs(tab) do proxy[k]=v end
+        setmetatable(proxy,getmetatable(tab))
         proxy._nextOrder=function() return tab:_nextOrder() end
         proxy._rootTab=tab
         local before={}
