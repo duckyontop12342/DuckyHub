@@ -5221,25 +5221,32 @@ function V.profileClick(win)
 end
 
 -- Tab:SubTabs{ Tabs = { {Name=, Icon=, Build=function(sub) ... end}, ... }, Default = "Name" }
--- A horizontal pill strip inside a tab page; each entry owns the elements its Build function creates.
+-- A pill strip inside a tab page. The selected pill is the same pill the sidebar uses and slides between entries.
 function K:SubTabs(opts)
   local tab=self
   local list=tab.List
   if type(opts)~='table' or not list then return nil end
   local defs=opts.Tabs or opts
+  local win=tab.Window
   local strip=mk('Frame',{
-    Name='NU_subtabs',Size=UDim2.new(1,0,0,46),BackgroundColor3=u.Surface2,BorderSizePixel=0,
+    Name='NU_subtabs',Size=UDim2.new(1,0,0,46),BackgroundColor3=u.Surface,BorderSizePixel=0,
     LayoutOrder=tab:_nextOrder()},list)
   strip:SetAttribute(i.ATTR_NO_DRAG,true)
-  mk('UICorner',{CornerRadius=UDim.new(0,11)},strip)
-  mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.6},strip)
-  strip.BackgroundColor3=Color3.fromRGB(255,255,255)
-  mk('UIGradient',{Color=ColorSequence.new(u.Surface2:Lerp(Color3.new(1,1,1),0.03),u.Surface2:Lerp(Color3.new(0,0,0),0.12)),Rotation=90},strip)
+  mk('UICorner',{CornerRadius=UDim.new(0,12)},strip)
+  mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.35},strip)
+  -- sliding pill, drawn behind the buttons; same look as the sidebar's selected-tab pill
+  local ind=mk('Frame',{
+    Name='NU_subPill',Position=UDim2.fromOffset(6,6),Size=UDim2.fromOffset(0,34),
+    BackgroundColor3=u.Surface3,BorderSizePixel=0,ZIndex=1,Visible=false},strip)
+  mk('UICorner',{CornerRadius=UDim.new(0,10)},ind)
+  local ist=mk('UIStroke',{Color=u.StrokeHover or u.Stroke,Thickness=1,Transparency=0.2},ind)
+  if V.sg then pcall(V.sg,ist,true) end
+  mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(110,110,120)),Rotation=90},ind)
   local scroller=mk('ScrollingFrame',{
     Position=UDim2.fromOffset(6,6),Size=UDim2.new(1,-12,1,-12),BackgroundTransparency=1,BorderSizePixel=0,
     ScrollBarThickness=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.X,
-    ScrollingDirection=Enum.ScrollingDirection.X},strip)
-  mk('UIListLayout',{
+    ScrollingDirection=Enum.ScrollingDirection.X,ZIndex=2},strip)
+  local layout=mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
     SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,4)},scroller)
 
@@ -5247,14 +5254,34 @@ function K:SubTabs(opts)
   local obj={Tabs=groups}
   local current
 
-  local function show(name)
+  local function uiScale()
+    local ok,sv=pcall(function() return win.Scale.Scale end)
+    return (ok and tonumber(sv) and sv>0) and sv or 1
+  end
+  -- move the pill under a button; animate=false snaps it (used when sizes change)
+  local function place(name,animate)
+    local grp=groups[name]
+    if not grp or not grp.btn.Parent then return end
+    local sv=uiScale()
+    local ap=grp.btn.AbsolutePosition-strip.AbsolutePosition
+    local sz=grp.btn.AbsoluteSize
+    if sz.X<=0 then return end
+    local pos=UDim2.fromOffset(ap.X/sv,ap.Y/sv)
+    local size=UDim2.fromOffset(sz.X/sv,sz.Y/sv)
+    if not ind.Visible or not animate or h.Animations~=true then
+      ind.Position=pos ind.Size=size ind.Visible=true
+    else
+      tw(ind,{Position=pos,Size=size},0.38,Enum.EasingStyle.Quint)
+    end
+  end
+
+  local function show(name,animate)
     if not groups[name] then return end
     current=name
+    place(name,animate)
     for _,nm in ipairs(order) do
       local grp=groups[nm]
       local sel=nm==name
-      tw(grp.btn,{BackgroundTransparency=sel and 0 or 1},0.25)
-      tw(grp.stroke,{Transparency=sel and 0.55 or 1},0.25)
       tw(grp.label,{TextColor3=sel and u.Text or u.Muted},0.25)
       if grp.icon then tw(grp.icon,{ImageColor3=sel and u.Accent or u.Muted},0.25) end
       local delay=0
@@ -5279,7 +5306,7 @@ function K:SubTabs(opts)
       end
     end
   end
-  function obj:Select(name) show(name) end
+  function obj:Select(name) show(name,true) end
   function obj:Get() return current end
 
   for idx,def in ipairs(defs) do
@@ -5287,14 +5314,9 @@ function K:SubTabs(opts)
       local name=tostring(def.Name or def.Title or ('Tab '..idx))
       local btn=mk('TextButton',{
         Name='NU_sub_'..name,Size=UDim2.fromOffset(0,34),AutomaticSize=Enum.AutomaticSize.X,
-        BackgroundColor3=Color3.fromRGB(255,255,255),BackgroundTransparency=1,BorderSizePixel=0,Text='',
-        AutoButtonColor=false,LayoutOrder=idx},scroller)
+        BackgroundTransparency=1,BorderSizePixel=0,Text='',AutoButtonColor=false,LayoutOrder=idx,ZIndex=3},scroller)
       btn:SetAttribute(i.ATTR_NO_DRAG,true)
-      mk('UICorner',{CornerRadius=UDim.new(0,9)},btn)
-      mk('UIGradient',{Color=ColorSequence.new(u.Surface3:Lerp(Color3.new(1,1,1),0.07),u.Surface3:Lerp(Color3.new(0,0,0),0.05)),Rotation=90},btn)
-      local bst=mk('UIStroke',{Color=u.StrokeHover,Thickness=1,Transparency=1},btn)
-      mk('UIGradient',{Color=ColorSequence.new(Color3.new(1,1,1),u.StrokeHover),Transparency=NumberSequence.new(0.35,0.8),Rotation=90},bst)
-      mk('UIPadding',{PaddingLeft=UDim.new(0,14),PaddingRight=UDim.new(0,16)},btn)
+      mk('UIPadding',{PaddingLeft=UDim.new(0,16),PaddingRight=UDim.new(0,18)},btn)
       mk('UIListLayout',{
         FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
         HorizontalAlignment=Enum.HorizontalAlignment.Center,SortOrder=Enum.SortOrder.LayoutOrder,
@@ -5303,33 +5325,26 @@ function K:SubTabs(opts)
       if def.Icon and setIcon then
         icon=mk('ImageLabel',{
           Size=UDim2.fromOffset(15,15),BackgroundTransparency=1,ImageColor3=u.Muted,
-          ScaleType=Enum.ScaleType.Fit,LayoutOrder=1},btn)
+          ScaleType=Enum.ScaleType.Fit,LayoutOrder=1,ZIndex=3},btn)
         if not setIcon(icon,def.Icon) then icon:Destroy() icon=nil end
       end
       local label=mk('TextLabel',{
         Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
-        Text=name,TextSize=13,TextColor3=u.Muted,FontFace=w.Regular,LayoutOrder=2},btn)
-      local sc=mk('UIScale',{Scale=1},btn)
-      local grp={btn=btn,stroke=bst,label=label,icon=icon,kids={},userHidden={}}
+        Text=name,TextSize=13,TextColor3=u.Muted,FontFace=w.Regular,LayoutOrder=2,ZIndex=3},btn)
+      local grp={btn=btn,label=label,icon=icon,kids={},userHidden={}}
       groups[name]=grp
       table.insert(order,name)
 
       btn.MouseEnter:Connect(function()
-        if current~=name then
-          tw(btn,{BackgroundTransparency=0.6},0.2)
-          tw(label,{TextColor3=u.Text},0.2)
-        end
+        if current~=name then tw(label,{TextColor3=u.Text},0.2) end
       end)
       btn.MouseLeave:Connect(function()
-        if current~=name then
-          tw(btn,{BackgroundTransparency=1},0.25)
-          tw(label,{TextColor3=u.Muted},0.25)
-        end
-        tw(sc,{Scale=1},0.3,Enum.EasingStyle.Quint)
+        if current~=name then tw(label,{TextColor3=u.Muted},0.25) end
       end)
-      btn.MouseButton1Down:Connect(function() tw(sc,{Scale=0.95},0.08,Enum.EasingStyle.Quad) end)
-      btn.MouseButton1Up:Connect(function() tw(sc,{Scale=1},0.3,Enum.EasingStyle.Quint) end)
-      btn.MouseButton1Click:Connect(function() show(name) end)
+      btn.MouseButton1Click:Connect(function() show(name,true) end)
+      btn:GetPropertyChangedSignal('AbsoluteSize'):Connect(function()
+        if current then place(current,false) end
+      end)
 
       -- build: elements made through the proxy land on this tab's list and are recorded for this entry
       if type(def.Build)=='function' then
@@ -5355,14 +5370,35 @@ function K:SubTabs(opts)
       end
     end
   end
+  -- theme changes: re-apply every colour straight from the live theme (the library's own recolour only remaps exact matches)
+  local function retheme()
+    if not strip.Parent then return end
+    strip.BackgroundColor3=u.Surface
+    local ss=strip:FindFirstChildOfClass('UIStroke')
+    if ss then ss.Color=u.Stroke end
+    ind.BackgroundColor3=u.Surface3
+    ist.Color=u.StrokeHover or u.Stroke
+    for _,nm in ipairs(order) do
+      local grp=groups[nm]
+      local sel=nm==current
+      grp.label.TextColor3=sel and u.Text or u.Muted
+      if grp.icon then grp.icon.ImageColor3=sel and u.Accent or u.Muted end
+    end
+  end
+  if type(h._themeListeners)=='table' then
+    table.insert(h._themeListeners,function()
+      retheme()
+      task.delay(0.7,retheme)
+    end)
+  end
   local first=opts.Default and tostring(opts.Default) or order[1]
   if first then
-    -- hide everything first, then select without a pop
-    local saved=h.Animations
     for _,nm in ipairs(order) do
       for _,c in ipairs(groups[nm].kids) do c:SetAttribute(i.ATTR_HIDDEN,true) c.Visible=false end
     end
-    show(first)
+    show(first,false)
+    -- sizes are not known until the layout has run; snap the pill once they are
+    task.defer(function() task.wait() if current then place(current,false) end end)
   end
   return obj
 end
