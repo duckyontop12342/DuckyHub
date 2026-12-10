@@ -5232,9 +5232,9 @@ function K:SubTabs(opts)
     LayoutOrder=tab:_nextOrder()},list)
   strip:SetAttribute(i.ATTR_NO_DRAG,true)
   mk('UICorner',{CornerRadius=UDim.new(0,11)},strip)
-  mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.45},strip)
+  mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.6},strip)
   strip.BackgroundColor3=Color3.fromRGB(255,255,255)
-  mk('UIGradient',{Color=ColorSequence.new(u.Surface3:Lerp(u.Accent,0.10),u.Surface2),Rotation=90},strip)
+  mk('UIGradient',{Color=ColorSequence.new(u.Surface2:Lerp(Color3.new(1,1,1),0.03),u.Surface2:Lerp(Color3.new(0,0,0),0.12)),Rotation=90},strip)
   local scroller=mk('ScrollingFrame',{
     Position=UDim2.fromOffset(6,6),Size=UDim2.new(1,-12,1,-12),BackgroundTransparency=1,BorderSizePixel=0,
     ScrollBarThickness=0,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.X,
@@ -5254,7 +5254,7 @@ function K:SubTabs(opts)
       local grp=groups[nm]
       local sel=nm==name
       tw(grp.btn,{BackgroundTransparency=sel and 0 or 1},0.25)
-      tw(grp.stroke,{Transparency=sel and 0.3 or 1},0.25)
+      tw(grp.stroke,{Transparency=sel and 0.55 or 1},0.25)
       tw(grp.label,{TextColor3=sel and u.Text or u.Muted},0.25)
       if grp.icon then tw(grp.icon,{ImageColor3=sel and u.Accent or u.Muted},0.25) end
       local delay=0
@@ -5291,9 +5291,9 @@ function K:SubTabs(opts)
         AutoButtonColor=false,LayoutOrder=idx},scroller)
       btn:SetAttribute(i.ATTR_NO_DRAG,true)
       mk('UICorner',{CornerRadius=UDim.new(0,9)},btn)
-      mk('UIGradient',{Color=ColorSequence.new(u.Surface3:Lerp(u.Accent,0.34),u.Surface3:Lerp(u.Accent,0.04)),Rotation=90},btn)
-      local bst=mk('UIStroke',{Color=u.Accent,Thickness=1,Transparency=1},btn)
-      mk('UIGradient',{Color=ColorSequence.new(u.Accent,u.StrokeHover),Transparency=NumberSequence.new(0,0.75),Rotation=90},bst)
+      mk('UIGradient',{Color=ColorSequence.new(u.Surface3:Lerp(Color3.new(1,1,1),0.07),u.Surface3:Lerp(Color3.new(0,0,0),0.05)),Rotation=90},btn)
+      local bst=mk('UIStroke',{Color=u.StrokeHover,Thickness=1,Transparency=1},btn)
+      mk('UIGradient',{Color=ColorSequence.new(Color3.new(1,1,1),u.StrokeHover),Transparency=NumberSequence.new(0.35,0.8),Rotation=90},bst)
       mk('UIPadding',{PaddingLeft=UDim.new(0,14),PaddingRight=UDim.new(0,16)},btn)
       mk('UIListLayout',{
         FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
