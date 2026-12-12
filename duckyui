@@ -5623,45 +5623,46 @@ function V.watermark(win,o)
     local ok,v=pcall(getTopbarHeight)
     if ok and tonumber(v) then inset=math.clamp(v,0,60) end
   end
-  local WHITE=Color3.fromRGB(255,255,255)
+  -- flat dark label with a thin accent line along its top edge; nothing moves
   local f=mk('Frame',{
     Name='NU_Watermark',AnchorPoint=Vector2.new(right and 1 or 0,bottom and 1 or 0),
-    Position=UDim2.new(right and 1 or 0,right and -12 or 12,bottom and 1 or 0,bottom and -12 or 12+inset),
-    Size=UDim2.fromOffset(0,h.Touch and 32 or 30),AutomaticSize=Enum.AutomaticSize.X,
-    BackgroundColor3=WHITE,BackgroundTransparency=0.04,BorderSizePixel=0,ZIndex=15,Active=false},win.Gui)
-  mk('UICorner',{CornerRadius=UDim.new(1,0)},f)
-  local stroke=mk('UIStroke',{Color=WHITE,Thickness=1,Transparency=0.35},f)
-  local fillG=mk('UIGradient',{Rotation=0},f)
-  local strokeG=mk('UIGradient',{Rotation=0,Transparency=NumberSequence.new(0.1,0.8)},stroke)
-  mk('UIPadding',{PaddingLeft=UDim.new(0,11),PaddingRight=UDim.new(0,14)},f)
+    Position=UDim2.new(right and 1 or 0,right and -10 or 10,bottom and 1 or 0,bottom and -10 or 10+inset),
+    Size=UDim2.fromOffset(0,h.Touch and 28 or 26),AutomaticSize=Enum.AutomaticSize.X,
+    BackgroundColor3=u.Background,BackgroundTransparency=0.18,BorderSizePixel=0,ZIndex=15,
+    ClipsDescendants=true,Active=false},win.Gui)
+  mk('UICorner',{CornerRadius=UDim.new(0,6)},f)
+  mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.5},f)
+  local content=mk('Frame',{
+    Name='Content',Size=UDim2.new(0,0,1,0),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,ZIndex=16},f)
+  mk('UIPadding',{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,12),PaddingTop=UDim.new(0,2)},content)
   mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
-    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,9)},f)
-  local lg=win._logo
-  if lg and lg.Image and lg.Image~='' then
-    mk('ImageLabel',{
-      Size=UDim2.fromOffset(17,17),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,LayoutOrder=1,ZIndex=16,
-      Image=lg.Image,ImageColor3=lg.ImageColor3,ImageRectOffset=lg.ImageRectOffset,ImageRectSize=lg.ImageRectSize},f)
+    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},content)
+  -- the accent line sits outside the list layout so it never takes part in the row
+  local line=mk('Frame',{
+    Name='NU_WatermarkLine',Size=UDim2.new(1,0,0,2),Position=UDim2.fromOffset(0,0),BackgroundColor3=u.Accent,
+    BorderSizePixel=0,ZIndex=17},f)
+  mk('UIGradient',{Transparency=NumberSequence.new(0,0.85),Rotation=0},line)
+  local texts,dividers={}, {}
+  local function label(text,color,order,size)
+    local l=mk('TextLabel',{
+      Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
+      Text=text,TextSize=size or 12,TextColor3=color,FontFace=w.Regular,LayoutOrder=order,ZIndex=16},content)
+    return l
   end
-  -- name: white text with a slow accent sweep running through it
-  local title=mk('TextLabel',{
-    Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
-    Text=tostring(o.Text or (win._titleLabel and win._titleLabel.Text) or 'Nucleus'),TextSize=13,TextColor3=WHITE,
-    FontFace=w.Medium,LayoutOrder=2,ZIndex=16},f)
-  local titleG=mk('UIGradient',{Rotation=0,Offset=Vector2.new(-1,0)},title)
   local function divider(order)
-    return mk('Frame',{Size=UDim2.fromOffset(1,12),BackgroundColor3=u.StrokeHover,BackgroundTransparency=0.3,
-      BorderSizePixel=0,LayoutOrder=order,ZIndex=16},f)
+    local d=mk('Frame',{Size=UDim2.fromOffset(1,10),BackgroundColor3=u.StrokeHover,BackgroundTransparency=0.35,
+      BorderSizePixel=0,LayoutOrder=order,ZIndex=16},content)
+    table.insert(dividers,d)
   end
-  -- game: the place name, looked up once
+  local name=label(tostring(o.Text or (win._titleLabel and win._titleLabel.Text) or 'Nucleus'),u.Text,1,13)
+  name.FontFace=w.Medium
   local gameLabel
   if o.Game~=false then
-    divider(3)
-    gameLabel=mk('TextLabel',{
-      Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
-      Text=tostring(o.GameName or game.Name or ''),TextSize=12,TextColor3=u.Muted,FontFace=w.Regular,
-      TextTruncate=Enum.TextTruncate.AtEnd,LayoutOrder=4,ZIndex=16},f)
-    mk('UISizeConstraint',{MaxSize=Vector2.new(h.Touch and 150 or 210,16)},gameLabel)
+    divider(2)
+    gameLabel=label(tostring(o.GameName or game.Name or ''),u.Muted,3,12)
+    gameLabel.TextTruncate=Enum.TextTruncate.AtEnd
+    mk('UISizeConstraint',{MaxSize=Vector2.new(h.Touch and 140 or 200,16)},gameLabel)
     if not o.GameName then
       task.spawn(function()
         local ok,info=pcall(function() return game:GetService('MarketplaceService'):GetProductInfo(game.PlaceId) end)
@@ -5673,31 +5674,20 @@ function V.watermark(win,o)
   end
   local stats
   if o.Fps~=false or o.Ping~=false then
-    divider(5)
-    stats=mk('TextLabel',{
-      Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
-      Text='-- fps',TextSize=12,TextColor3=u.Muted,FontFace=w.Regular,LayoutOrder=6,ZIndex=16},f)
+    divider(4)
+    stats=label('-- fps',u.Muted,5,12)
   end
   local function paint()
     if not f.Parent then return end
-    fillG.Color=ColorSequence.new(u.Surface3:Lerp(u.Accent,0.16),u.Surface,u.Surface:Lerp(u.Accent,0.07))
-    strokeG.Color=ColorSequence.new(u.Accent,u.StrokeHover,u.Accent)
-    titleG.Color=ColorSequence.new({
-      ColorSequenceKeypoint.new(0,WHITE),ColorSequenceKeypoint.new(0.35,u.Accent),
-      ColorSequenceKeypoint.new(0.65,WHITE),ColorSequenceKeypoint.new(1,WHITE)})
-    for _,c in ipairs(f:GetChildren()) do
-      if c:IsA('Frame') then c.BackgroundColor3=u.StrokeHover end
-    end
+    f.BackgroundColor3=u.Background
+    line.BackgroundColor3=u.Accent
+    name.TextColor3=u.Text
+    for _,d in ipairs(dividers) do d.BackgroundColor3=u.StrokeHover end
     if gameLabel then gameLabel.TextColor3=u.Muted end
     if stats then stats.TextColor3=u.Muted end
   end
-  paint()
   if type(h._themeListeners)=='table' then
     table.insert(h._themeListeners,function() paint() task.delay(0.7,paint) end)
-  end
-  if h.Animations==true then
-    titleG.Offset=Vector2.new(-1,0)
-    a:Create(titleG,TweenInfo.new(4,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Offset=Vector2.new(1,0)}):Play()
   end
   win._watermark=f
   if stats then
@@ -5718,7 +5708,6 @@ function V.watermark(win,o)
     end)
     table.insert(win._connections,conn)
   end
-  if V.fadeIn then V.fadeIn(f,0,0.5) end
 end
 function aa:SetWatermark(o)
   pcall(V.watermark,self,o)
