@@ -4750,6 +4750,8 @@ local tw=V.tw
 -- spot (not in the corner). Restore opens the window centred on the bar. No position tweening, so nothing can drift.
 -- Touch devices keep the library's instant behaviour.
 local origMin=aa.Minimize
+h.PatchBuild='minimize-centered-r3'
+pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 local END=0.2
 local T=0.38
 local function centerOf(win)
