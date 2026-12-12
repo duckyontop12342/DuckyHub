@@ -4747,7 +4747,7 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
-h.PatchBuild='watermark-r8'
+h.PatchBuild='watermark-r9'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 -- minimize uses the same motion as the library's own close and open (small scale change plus a fade), so it looks
 -- like part of the UI. The mini bar appears where the window was, not in a corner. Touch keeps the instant behaviour.
@@ -5643,8 +5643,8 @@ function V.watermark(win,o)
     Name='NU_Watermark',AnchorPoint=Vector2.new(right and 1 or 0,bottom and 1 or 0),
     Position=UDim2.new(right and 1 or 0,right and -10 or 10,bottom and 1 or 0,bottom and -10 or 10+inset),
     Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,
-    BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=0.08,BorderSizePixel=0,ZIndex=15,Active=false},win.Gui)
-  local fillG=mk('UIGradient',{Rotation=0},f)
+    BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=0.02,BorderSizePixel=0,ZIndex=15,Active=false},win.Gui)
+  local fillG=mk('UIGradient',{Rotation=25},f)
   mk('UICorner',{CornerRadius=UDim.new(0,10)},f)
   local frameStroke=mk('UIStroke',{Color=Color3.new(1,1,1),Thickness=1,Transparency=0.3},f)
   local strokeG=mk('UIGradient',{Rotation=0,Transparency=NumberSequence.new(0,0.75)},frameStroke)
@@ -5727,17 +5727,19 @@ function V.watermark(win,o)
     mk('UIListLayout',{
       SortOrder=Enum.SortOrder.LayoutOrder,VerticalAlignment=Enum.VerticalAlignment.Center,Padding=UDim.new(0,1)},col)
     local function stat(order)
-      return mk('TextLabel',{
+      local l=mk('TextLabel',{
         Size=UDim2.fromOffset(0,12),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,RichText=true,
         Text='',TextSize=10,TextColor3=u.Muted,FontFace=w.Regular,TextXAlignment=Enum.TextXAlignment.Left,
         LayoutOrder=order,ZIndex=16},col)
+      pcall(function() l.FontFace=Font.new(w.Regular.Family,Enum.FontWeight.Bold) end)
+      return l
     end
     if o.Fps~=false then fpsL=stat(1) end
     if o.Ping~=false then pingL=stat(2) end
   end
   local function setStats()
-    local hex=u.Muted:Lerp(u.Background,0.15):ToHex()
-    local dim=u.Muted:Lerp(u.Background,0.55):ToHex()
+    local hex=u.Muted:Lerp(u.Background,0.4):ToHex() -- numbers: dim grey
+    local dim=u.Muted:Lerp(Color3.new(1,1,1),0.35):ToHex() -- labels: light grey
     if fpsL then fpsL.Text='<font color="#'..dim..'">FPS:</font> <font color="#'..hex..'">'..fpsV..'</font>' end
     if pingL then pingL.Text='<font color="#'..dim..'">PING:</font> <font color="#'..hex..'">'..pingV..'</font>' end
   end
@@ -5746,7 +5748,7 @@ function V.watermark(win,o)
   local function paint()
     if not f.Parent then return end
     local A,W=u.Accent,Color3.new(1,1,1)
-    fillG.Color=ColorSequence.new(u.Surface3:Lerp(A,0.32),u.Surface:Lerp(A,0.05),u.Background)
+    fillG.Color=ColorSequence.new(u.Background:Lerp(Color3.new(0,0,0),0.55),u.Background:Lerp(A,0.1),u.Surface:Lerp(A,0.16))
     strokeG.Color=ColorSequence.new(A,u.StrokeHover)
     badgeG.Color=ColorSequence.new(A:Lerp(W,0.15),A:Lerp(Color3.new(0,0,0),0.55))
     badgeStrokeG.Color=ColorSequence.new(A,u.StrokeHover)
