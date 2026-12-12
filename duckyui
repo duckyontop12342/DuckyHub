@@ -5638,46 +5638,65 @@ function V.watermark(win,o)
     local ok,v=pcall(getTopbarHeight)
     if ok and tonumber(v) then inset=math.clamp(v,0,60) end
   end
-  -- flat dark label with a thin accent line along its top edge; nothing moves
+  local H=h.Touch and 42 or 38
   local f=mk('Frame',{
     Name='NU_Watermark',AnchorPoint=Vector2.new(right and 1 or 0,bottom and 1 or 0),
     Position=UDim2.new(right and 1 or 0,right and -10 or 10,bottom and 1 or 0,bottom and -10 or 10+inset),
-    Size=UDim2.fromOffset(0,h.Touch and 28 or 26),AutomaticSize=Enum.AutomaticSize.X,
-    BackgroundColor3=u.Background,BackgroundTransparency=0.18,BorderSizePixel=0,ZIndex=15,
-    ClipsDescendants=true,Active=false},win.Gui)
-  mk('UICorner',{CornerRadius=UDim.new(0,6)},f)
-  mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.5},f)
-  local content=mk('Frame',{
-    Name='Content',Size=UDim2.new(0,0,1,0),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,ZIndex=16},f)
-  mk('UIPadding',{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,12),PaddingTop=UDim.new(0,1)},content)
+    Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,
+    BackgroundColor3=u.Background,BackgroundTransparency=0.12,BorderSizePixel=0,ZIndex=15,Active=false},win.Gui)
+  mk('UICorner',{CornerRadius=UDim.new(0,10)},f)
+  mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.45},f)
+  mk('UIPadding',{PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,14)},f)
   mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
-    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},content)
-  -- the accent line sits outside the list layout so it never takes part in the row
-  local line=mk('Frame',{
-    Name='NU_WatermarkLine',Size=UDim2.new(1,0,0,2),Position=UDim2.fromOffset(0,0),BackgroundColor3=u.Accent,
-    BorderSizePixel=0,ZIndex=17},f)
-  mk('UIGradient',{Transparency=NumberSequence.new(0,0.85),Rotation=0},line)
-  local texts,dividers={}, {}
-  local function label(text,color,order,size)
-    local l=mk('TextLabel',{
-      Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
-      Text=text,TextSize=size or 12,TextColor3=color,FontFace=w.Regular,TextYAlignment=Enum.TextYAlignment.Center,LayoutOrder=order,ZIndex=16},content)
-    return l
+    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,10)},f)
+
+  -- round logo badge
+  local badge=mk('Frame',{
+    Size=UDim2.fromOffset(H-12,H-12),BackgroundColor3=u.Surface3,BorderSizePixel=0,LayoutOrder=1,ZIndex=16},f)
+  mk('UICorner',{CornerRadius=UDim.new(1,0)},badge)
+  local lg=win._logo
+  if lg and lg.Image and lg.Image~='' then
+    mk('ImageLabel',{
+      AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),
+      Size=UDim2.fromOffset(H-20,H-20),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,ZIndex=17,
+      Image=lg.Image,ImageColor3=lg.ImageColor3,ImageRectOffset=lg.ImageRectOffset,ImageRectSize=lg.ImageRectSize},badge)
   end
-  local function divider(order)
-    local d=mk('Frame',{Size=UDim2.fromOffset(1,10),BackgroundColor3=u.StrokeHover,BackgroundTransparency=0.35,
-      BorderSizePixel=0,LayoutOrder=order,ZIndex=16},content)
-    table.insert(dividers,d)
+
+  -- "Name  *  version  *  game": the separators are small accent diamonds
+  local row=mk('Frame',{
+    Size=UDim2.fromOffset(0,18),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,LayoutOrder=2,ZIndex=16},f)
+  mk('UIListLayout',{
+    FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
+    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},row)
+  local seps,order={}, 0
+  local function nextOrder() order=order+1 return order end
+  local function text(t,color)
+    return mk('TextLabel',{
+      Size=UDim2.fromOffset(0,18),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,Text=t,
+      TextSize=13,TextColor3=color,FontFace=w.Regular,TextYAlignment=Enum.TextYAlignment.Center,
+      LayoutOrder=nextOrder(),ZIndex=16},row)
   end
-  local name=label(tostring(o.Text or (win._titleLabel and win._titleLabel.Text) or 'Nucleus'),u.Text,1,13)
-  name.FontFace=w.Medium
+  local function sep()
+    local d=mk('Frame',{
+      Size=UDim2.fromOffset(4,4),BackgroundColor3=u.Accent,BorderSizePixel=0,Rotation=45,
+      LayoutOrder=nextOrder(),ZIndex=16},row)
+    table.insert(seps,d)
+  end
+  local name=text(tostring(o.Text or (win._titleLabel and win._titleLabel.Text) or 'Nucleus'),u.Text)
+  local verText=o.Version
+  if verText==nil and win._subtitleLabel then verText=win._subtitleLabel.Text end
+  local ver
+  if verText and tostring(verText)~='' and o.Version~=false then
+    sep()
+    ver=text(tostring(verText),u.Muted)
+  end
   local gameLabel
   if o.Game~=false then
-    divider(2)
-    gameLabel=label(plainName(tostring(o.GameName or game.Name or '')),u.Muted,3,12)
+    sep()
+    gameLabel=text(plainName(tostring(o.GameName or game.Name or '')),u.Muted)
     gameLabel.TextTruncate=Enum.TextTruncate.AtEnd
-    mk('UISizeConstraint',{MaxSize=Vector2.new(h.Touch and 140 or 200,16)},gameLabel)
+    mk('UISizeConstraint',{MaxSize=Vector2.new(h.Touch and 140 or 220,18)},gameLabel)
     if not o.GameName then
       task.spawn(function()
         local ok,info=pcall(function() return game:GetService('MarketplaceService'):GetProductInfo(game.PlaceId) end)
@@ -5687,38 +5706,58 @@ function V.watermark(win,o)
       end)
     end
   end
-  local stats
+
+  -- stacked stats on the right
+  local fpsL,pingL
+  local fpsV,pingV='--','--'
   if o.Fps~=false or o.Ping~=false then
-    divider(4)
-    stats=label('-- fps',u.Muted,5,12)
+    local col=mk('Frame',{
+      Size=UDim2.fromOffset(0,H-12),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,LayoutOrder=3,ZIndex=16},f)
+    mk('UIListLayout',{
+      SortOrder=Enum.SortOrder.LayoutOrder,VerticalAlignment=Enum.VerticalAlignment.Center,Padding=UDim.new(0,1)},col)
+    local function stat(order)
+      return mk('TextLabel',{
+        Size=UDim2.fromOffset(0,12),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,RichText=true,
+        Text='',TextSize=10,TextColor3=u.Muted,FontFace=w.Regular,TextXAlignment=Enum.TextXAlignment.Left,
+        LayoutOrder=order,ZIndex=16},col)
+    end
+    if o.Fps~=false then fpsL=stat(1) end
+    if o.Ping~=false then pingL=stat(2) end
   end
+  local function setStats()
+    local hex=u.Text:ToHex()
+    if fpsL then fpsL.Text='FPS: <font color="#'..hex..'">'..fpsV..'</font>' end
+    if pingL then pingL.Text='PING: <font color="#'..hex..'">'..pingV..'</font>' end
+  end
+  setStats()
+
   local function paint()
     if not f.Parent then return end
     f.BackgroundColor3=u.Background
-    line.BackgroundColor3=u.Accent
+    badge.BackgroundColor3=u.Surface3
     name.TextColor3=u.Text
-    for _,d in ipairs(dividers) do d.BackgroundColor3=u.StrokeHover end
+    if ver then ver.TextColor3=u.Muted end
     if gameLabel then gameLabel.TextColor3=u.Muted end
-    if stats then stats.TextColor3=u.Muted end
+    for _,d in ipairs(seps) do d.BackgroundColor3=u.Accent end
+    if fpsL then fpsL.TextColor3=u.Muted end
+    if pingL then pingL.TextColor3=u.Muted end
+    setStats()
   end
   if type(h._themeListeners)=='table' then
     table.insert(h._themeListeners,function() paint() task.delay(0.7,paint) end)
   end
   win._watermark=f
-  if stats then
+  if fpsL or pingL then
     local acc,frames=0,0
     local conn
     conn=RunService.Heartbeat:Connect(function(dt)
       if not f.Parent then conn:Disconnect() return end
       frames=frames+1 acc=acc+dt
       if acc<0.5 then return end
-      local parts={}
-      if o.Fps~=false then table.insert(parts,math.floor(frames/acc+0.5)..' fps') end
-      if o.Ping~=false then
-        local ok,p=pcall(function() return game:GetService('Stats').Network.ServerStatsItem['Data Ping']:GetValue() end)
-        if ok and tonumber(p) then table.insert(parts,math.floor(p+0.5)..' ms') end
-      end
-      stats.Text=table.concat(parts,'  \u{b7}  ')
+      fpsV=tostring(math.floor(frames/acc+0.5))
+      local ok,p=pcall(function() return game:GetService('Stats').Network.ServerStatsItem['Data Ping']:GetValue() end)
+      pingV=(ok and tonumber(p)) and (math.floor(p+0.5)..'MS') or '--'
+      setStats()
       frames,acc=0,0
     end)
     table.insert(win._connections,conn)
