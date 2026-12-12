@@ -4751,15 +4751,10 @@ local tw=V.tw
 -- spot (not in the corner). Restore opens the window centred on the bar. No position tweening, so nothing can drift.
 -- Touch devices keep the library's instant behaviour.
 local origMin=aa.Minimize
-h.PatchBuild='minimize-centered-r5'
+h.PatchBuild='minimize-simple-r6'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 local END=0.2
 local T=0.38
--- whole-window fade through the library's own group fade (fades every descendant, restores originals exactly)
-local function gfade(root,v,t)
-  if type(fadeGroup)~='function' then return end
-  pcall(fadeGroup,root,v,t and TweenInfo.new(t,Enum.EasingStyle.Quint,Enum.EasingDirection.Out) or nil)
-end
 local function centerOf(win)
   local r=win.Root
   return r.AbsolutePosition+r.AbsoluteSize*0.5-win.Gui.AbsolutePosition
@@ -4780,7 +4775,6 @@ function aa:Minimize(m)
       self._minFit,self._minSize=fit,root.AbsoluteSize
       local center=centerOf(self)
       tw(scale,{Scale=fit*END},T,Enum.EasingStyle.Quint)
-      gfade(root,1,T*0.9)
       tw(self.BodyStroke,{Transparency=1},T*0.6)
       tw(self.Shadow,{ImageTransparency=1},T*0.6)
       task.delay(T*1.3+0.03,function()
@@ -4788,7 +4782,6 @@ function aa:Minimize(m)
         if self._destroyed then return end
         origMin(self,true)
         scale.Scale=fit
-        gfade(root,0,nil)
         self.BodyStroke.Transparency=0
         self.Shadow.ImageTransparency=0.6
         pcall(function()
@@ -4817,8 +4810,6 @@ function aa:Minimize(m)
         math.floor(cx+(ap.X-0.5)*size.X+0.5),math.floor(cy+(ap.Y-0.5)*size.Y+0.5))
       scale.Scale=fit*END
       tw(scale,{Scale=fit},T,Enum.EasingStyle.Quint)
-      gfade(root,1,nil)
-      gfade(root,0,T*0.9)
       task.delay(T*1.3+0.03,function()
         self._minAnim=nil
         if self._destroyed then return end
@@ -4828,7 +4819,6 @@ function aa:Minimize(m)
   end)
   if not ok then
     self._minAnim=nil
-    gfade(root,0,nil)
     if self.Minimized~=m then origMin(self,m) end
   end
 end
@@ -5633,35 +5623,81 @@ function V.watermark(win,o)
     local ok,v=pcall(getTopbarHeight)
     if ok and tonumber(v) then inset=math.clamp(v,0,60) end
   end
+  local WHITE=Color3.fromRGB(255,255,255)
   local f=mk('Frame',{
     Name='NU_Watermark',AnchorPoint=Vector2.new(right and 1 or 0,bottom and 1 or 0),
     Position=UDim2.new(right and 1 or 0,right and -12 or 12,bottom and 1 or 0,bottom and -12 or 12+inset),
-    Size=UDim2.fromOffset(0,h.Touch and 30 or 28),AutomaticSize=Enum.AutomaticSize.X,
-    BackgroundColor3=u.Surface,BackgroundTransparency=0.08,BorderSizePixel=0,ZIndex=15,Active=false},win.Gui)
+    Size=UDim2.fromOffset(0,h.Touch and 32 or 30),AutomaticSize=Enum.AutomaticSize.X,
+    BackgroundColor3=WHITE,BackgroundTransparency=0.04,BorderSizePixel=0,ZIndex=15,Active=false},win.Gui)
   mk('UICorner',{CornerRadius=UDim.new(1,0)},f)
-  mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.4},f)
-  mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(150,150,158)),Rotation=90},f)
-  mk('UIPadding',{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,13)},f)
+  local stroke=mk('UIStroke',{Color=WHITE,Thickness=1,Transparency=0.35},f)
+  local fillG=mk('UIGradient',{Rotation=0},f)
+  local strokeG=mk('UIGradient',{Rotation=0,Transparency=NumberSequence.new(0.1,0.8)},stroke)
+  mk('UIPadding',{PaddingLeft=UDim.new(0,11),PaddingRight=UDim.new(0,14)},f)
   mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
-    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},f)
+    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,9)},f)
   local lg=win._logo
   if lg and lg.Image and lg.Image~='' then
-    local img=mk('ImageLabel',{
-      Size=UDim2.fromOffset(16,16),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,LayoutOrder=1,ZIndex=16,
+    mk('ImageLabel',{
+      Size=UDim2.fromOffset(17,17),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,LayoutOrder=1,ZIndex=16,
       Image=lg.Image,ImageColor3=lg.ImageColor3,ImageRectOffset=lg.ImageRectOffset,ImageRectSize=lg.ImageRectSize},f)
   end
-  mk('TextLabel',{
+  -- name: white text with a slow accent sweep running through it
+  local title=mk('TextLabel',{
     Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
-    Text=tostring(o.Text or (win._titleLabel and win._titleLabel.Text) or 'Nucleus'),TextSize=13,TextColor3=u.Text,
+    Text=tostring(o.Text or (win._titleLabel and win._titleLabel.Text) or 'Nucleus'),TextSize=13,TextColor3=WHITE,
     FontFace=w.Medium,LayoutOrder=2,ZIndex=16},f)
+  local titleG=mk('UIGradient',{Rotation=0,Offset=Vector2.new(-1,0)},title)
+  local function divider(order)
+    return mk('Frame',{Size=UDim2.fromOffset(1,12),BackgroundColor3=u.StrokeHover,BackgroundTransparency=0.3,
+      BorderSizePixel=0,LayoutOrder=order,ZIndex=16},f)
+  end
+  -- game: the place name, looked up once
+  local gameLabel
+  if o.Game~=false then
+    divider(3)
+    gameLabel=mk('TextLabel',{
+      Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
+      Text=tostring(o.GameName or game.Name or ''),TextSize=12,TextColor3=u.Muted,FontFace=w.Regular,
+      TextTruncate=Enum.TextTruncate.AtEnd,LayoutOrder=4,ZIndex=16},f)
+    mk('UISizeConstraint',{MaxSize=Vector2.new(h.Touch and 150 or 210,16)},gameLabel)
+    if not o.GameName then
+      task.spawn(function()
+        local ok,info=pcall(function() return game:GetService('MarketplaceService'):GetProductInfo(game.PlaceId) end)
+        if ok and type(info)=='table' and type(info.Name)=='string' and info.Name~='' and gameLabel.Parent then
+          gameLabel.Text=info.Name
+        end
+      end)
+    end
+  end
   local stats
   if o.Fps~=false or o.Ping~=false then
-    mk('Frame',{Size=UDim2.fromOffset(1,12),BackgroundColor3=u.StrokeHover,BackgroundTransparency=0.3,
-      BorderSizePixel=0,LayoutOrder=3,ZIndex=16},f)
+    divider(5)
     stats=mk('TextLabel',{
       Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
-      Text='-- fps',TextSize=12,TextColor3=u.Muted,FontFace=w.Regular,LayoutOrder=4,ZIndex=16},f)
+      Text='-- fps',TextSize=12,TextColor3=u.Muted,FontFace=w.Regular,LayoutOrder=6,ZIndex=16},f)
+  end
+  local function paint()
+    if not f.Parent then return end
+    fillG.Color=ColorSequence.new(u.Surface3:Lerp(u.Accent,0.16),u.Surface,u.Surface:Lerp(u.Accent,0.07))
+    strokeG.Color=ColorSequence.new(u.Accent,u.StrokeHover,u.Accent)
+    titleG.Color=ColorSequence.new({
+      ColorSequenceKeypoint.new(0,WHITE),ColorSequenceKeypoint.new(0.35,u.Accent),
+      ColorSequenceKeypoint.new(0.65,WHITE),ColorSequenceKeypoint.new(1,WHITE)})
+    for _,c in ipairs(f:GetChildren()) do
+      if c:IsA('Frame') then c.BackgroundColor3=u.StrokeHover end
+    end
+    if gameLabel then gameLabel.TextColor3=u.Muted end
+    if stats then stats.TextColor3=u.Muted end
+  end
+  paint()
+  if type(h._themeListeners)=='table' then
+    table.insert(h._themeListeners,function() paint() task.delay(0.7,paint) end)
+  end
+  if h.Animations==true then
+    titleG.Offset=Vector2.new(-1,0)
+    a:Create(titleG,TweenInfo.new(4,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Offset=Vector2.new(1,0)}):Play()
   end
   win._watermark=f
   if stats then
@@ -5696,31 +5732,11 @@ function aa:_miniBar()
   local bar=origBar(self)
   if fresh and bar then
     pcall(function()
-      bar.Size=UDim2.fromOffset(0,40)
       bar.BackgroundColor3=u.Surface
-      bar.BackgroundTransparency=0.05
-      local cr=bar:FindFirstChildOfClass('UICorner') if cr then cr.CornerRadius=UDim.new(1,0) end
-      local pd=bar:FindFirstChildOfClass('UIPadding')
-      if pd then pd.PaddingLeft=UDim.new(0,12) pd.PaddingRight=UDim.new(0,6) end
-      local ll=bar:FindFirstChildOfClass('UIListLayout') if ll then ll.Padding=UDim.new(0,8) end
+      local cr=bar:FindFirstChildOfClass('UICorner') if cr then cr.CornerRadius=UDim.new(0,16) end
       mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(150,150,158)),Rotation=90},bar)
-      for _,c in ipairs(bar:GetChildren()) do
-        if c:IsA('ImageLabel') then c.Size=UDim2.fromOffset(22,22)
-        elseif c:IsA('TextButton') and c.Name~='Toggle' then
-          c.Size=UDim2.fromOffset(28,28)
-          local cc=c:FindFirstChildOfClass('UICorner') if cc then cc.CornerRadius=UDim.new(1,0) end
-        elseif c:IsA('TextLabel') and c.Name=='Stats' then c.TextSize=12
-        elseif c:IsA('Frame') and c.Name=='Text' then
-          local tl=c:FindFirstChildOfClass('UIListLayout')
-          if tl then
-            tl.FillDirection=Enum.FillDirection.Horizontal
-            tl.VerticalAlignment=Enum.VerticalAlignment.Center
-            tl.Padding=UDim.new(0,8)
-          end
-          local ti=c:FindFirstChild('Title') if ti then ti.TextSize=13 ti.FontFace=w.Medium end
-          local inf=c:FindFirstChild('Info') if inf then inf.TextSize=12 end
-        end
-      end
+      local ti=bar:FindFirstChild('Title',true) if ti then ti.TextSize=13 ti.FontFace=w.Medium end
+      local inf=bar:FindFirstChild('Info',true) if inf then inf.TextSize=12 end
     end)
   end
   return bar
