@@ -4747,7 +4747,7 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
-h.PatchBuild='minimize-fade-r7'
+h.PatchBuild='watermark-r8'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 -- minimize uses the same motion as the library's own close and open (small scale change plus a fade), so it looks
 -- like part of the UI. The mini bar appears where the window was, not in a corner. Touch keeps the instant behaviour.
@@ -5643,9 +5643,11 @@ function V.watermark(win,o)
     Name='NU_Watermark',AnchorPoint=Vector2.new(right and 1 or 0,bottom and 1 or 0),
     Position=UDim2.new(right and 1 or 0,right and -10 or 10,bottom and 1 or 0,bottom and -10 or 10+inset),
     Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,
-    BackgroundColor3=u.Background,BackgroundTransparency=0.12,BorderSizePixel=0,ZIndex=15,Active=false},win.Gui)
+    BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=0.08,BorderSizePixel=0,ZIndex=15,Active=false},win.Gui)
+  local fillG=mk('UIGradient',{Rotation=0},f)
   mk('UICorner',{CornerRadius=UDim.new(0,10)},f)
-  mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.45},f)
+  local frameStroke=mk('UIStroke',{Color=Color3.new(1,1,1),Thickness=1,Transparency=0.3},f)
+  local strokeG=mk('UIGradient',{Rotation=0,Transparency=NumberSequence.new(0,0.75)},frameStroke)
   mk('UIPadding',{PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,14)},f)
   mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
@@ -5653,8 +5655,11 @@ function V.watermark(win,o)
 
   -- round logo badge
   local badge=mk('Frame',{
-    Size=UDim2.fromOffset(H-12,H-12),BackgroundColor3=u.Surface3,BorderSizePixel=0,LayoutOrder=1,ZIndex=16},f)
+    Size=UDim2.fromOffset(H-12,H-12),BackgroundColor3=Color3.new(1,1,1),BorderSizePixel=0,LayoutOrder=1,ZIndex=16},f)
   mk('UICorner',{CornerRadius=UDim.new(1,0)},badge)
+  local badgeG=mk('UIGradient',{Rotation=45},badge)
+  local badgeStroke=mk('UIStroke',{Color=Color3.new(1,1,1),Thickness=1,Transparency=0.35},badge)
+  local badgeStrokeG=mk('UIGradient',{Rotation=90,Transparency=NumberSequence.new(0,0.8)},badgeStroke)
   local lg=win._logo
   if lg and lg.Image and lg.Image~='' then
     mk('ImageLabel',{
@@ -5671,19 +5676,25 @@ function V.watermark(win,o)
     SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},row)
   local seps,order={}, 0
   local function nextOrder() order=order+1 return order end
+  local textG={}
   local function text(t,color)
-    return mk('TextLabel',{
+    local l=mk('TextLabel',{
       Size=UDim2.fromOffset(0,18),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,Text=t,
-      TextSize=13,TextColor3=color,FontFace=w.Regular,TextYAlignment=Enum.TextYAlignment.Center,
+      TextSize=13,TextColor3=Color3.new(1,1,1),FontFace=w.Medium,TextYAlignment=Enum.TextYAlignment.Center,
       LayoutOrder=nextOrder(),ZIndex=16},row)
+    pcall(function() l.FontFace=Font.new(w.Regular.Family,Enum.FontWeight.SemiBold) end)
+    table.insert(textG,mk('UIGradient',{Rotation=90},l))
+    return l
   end
   local function sep()
     local d=mk('Frame',{
-      Size=UDim2.fromOffset(4,4),BackgroundColor3=u.Accent,BorderSizePixel=0,Rotation=45,
+      Size=UDim2.fromOffset(7,7),BackgroundColor3=Color3.new(1,1,1),BorderSizePixel=0,
       LayoutOrder=nextOrder(),ZIndex=16},row)
-    table.insert(seps,d)
+    mk('UICorner',{CornerRadius=UDim.new(1,0)},d)
+    table.insert(seps,mk('UIGradient',{Rotation=90},d))
   end
   local name=text(tostring(o.Text or (win._titleLabel and win._titleLabel.Text) or 'Nucleus'),u.Text)
+  pcall(function() name.FontFace=Font.new(w.Regular.Family,Enum.FontWeight.Bold) end)
   local verText=o.Version
   if verText==nil and win._subtitleLabel then verText=win._subtitleLabel.Text end
   local ver
@@ -5725,24 +5736,25 @@ function V.watermark(win,o)
     if o.Ping~=false then pingL=stat(2) end
   end
   local function setStats()
-    local hex=u.Text:ToHex()
-    if fpsL then fpsL.Text='FPS: <font color="#'..hex..'">'..fpsV..'</font>' end
-    if pingL then pingL.Text='PING: <font color="#'..hex..'">'..pingV..'</font>' end
+    local hex=u.Muted:Lerp(u.Background,0.15):ToHex()
+    local dim=u.Muted:Lerp(u.Background,0.55):ToHex()
+    if fpsL then fpsL.Text='<font color="#'..dim..'">FPS:</font> <font color="#'..hex..'">'..fpsV..'</font>' end
+    if pingL then pingL.Text='<font color="#'..dim..'">PING:</font> <font color="#'..hex..'">'..pingV..'</font>' end
   end
   setStats()
 
   local function paint()
     if not f.Parent then return end
-    f.BackgroundColor3=u.Background
-    badge.BackgroundColor3=u.Surface3
-    name.TextColor3=u.Text
-    if ver then ver.TextColor3=u.Muted end
-    if gameLabel then gameLabel.TextColor3=u.Muted end
-    for _,d in ipairs(seps) do d.BackgroundColor3=u.Accent end
-    if fpsL then fpsL.TextColor3=u.Muted end
-    if pingL then pingL.TextColor3=u.Muted end
+    local A,W=u.Accent,Color3.new(1,1,1)
+    fillG.Color=ColorSequence.new(u.Surface3:Lerp(A,0.32),u.Surface:Lerp(A,0.05),u.Background)
+    strokeG.Color=ColorSequence.new(A,u.StrokeHover)
+    badgeG.Color=ColorSequence.new(A:Lerp(W,0.15),A:Lerp(Color3.new(0,0,0),0.55))
+    badgeStrokeG.Color=ColorSequence.new(A,u.StrokeHover)
+    for _,g2 in ipairs(textG) do g2.Color=ColorSequence.new(W,Color3.fromRGB(176,176,188)) end
+    for _,g2 in ipairs(seps) do g2.Color=ColorSequence.new(A:Lerp(W,0.5),A:Lerp(Color3.new(0,0,0),0.1)) end
     setStats()
   end
+  paint()
   if type(h._themeListeners)=='table' then
     table.insert(h._themeListeners,function() paint() task.delay(0.7,paint) end)
   end
