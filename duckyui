@@ -4446,6 +4446,7 @@ local function decorate(win,opts)
   pcall(card,win)
   pcall(function() if V.profileClick then V.profileClick(win) end end)
   pcall(V.strokes,win.Gui)
+  pcall(function() if type(opts)=='table' and opts.Watermark and V.watermark then V.watermark(win,opts.Watermark) end end)
   pcall(V.pressAll,win.Gui)
   pcall(V.watchDialogs,win)
   pcall(V.top,win)
@@ -4750,10 +4751,15 @@ local tw=V.tw
 -- spot (not in the corner). Restore opens the window centred on the bar. No position tweening, so nothing can drift.
 -- Touch devices keep the library's instant behaviour.
 local origMin=aa.Minimize
-h.PatchBuild='minimize-centered-r3'
+h.PatchBuild='minimize-centered-r5'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 local END=0.2
 local T=0.38
+-- whole-window fade through the library's own group fade (fades every descendant, restores originals exactly)
+local function gfade(root,v,t)
+  if type(fadeGroup)~='function' then return end
+  pcall(fadeGroup,root,v,t and TweenInfo.new(t,Enum.EasingStyle.Quint,Enum.EasingDirection.Out) or nil)
+end
 local function centerOf(win)
   local r=win.Root
   return r.AbsolutePosition+r.AbsoluteSize*0.5-win.Gui.AbsolutePosition
@@ -4774,7 +4780,7 @@ function aa:Minimize(m)
       self._minFit,self._minSize=fit,root.AbsoluteSize
       local center=centerOf(self)
       tw(scale,{Scale=fit*END},T,Enum.EasingStyle.Quint)
-      self:_fadeOut(T*0.8)
+      gfade(root,1,T*0.9)
       tw(self.BodyStroke,{Transparency=1},T*0.6)
       tw(self.Shadow,{ImageTransparency=1},T*0.6)
       task.delay(T*1.3+0.03,function()
@@ -4782,6 +4788,7 @@ function aa:Minimize(m)
         if self._destroyed then return end
         origMin(self,true)
         scale.Scale=fit
+        gfade(root,0,nil)
         self.BodyStroke.Transparency=0
         self.Shadow.ImageTransparency=0.6
         pcall(function()
@@ -4810,7 +4817,8 @@ function aa:Minimize(m)
         math.floor(cx+(ap.X-0.5)*size.X+0.5),math.floor(cy+(ap.Y-0.5)*size.Y+0.5))
       scale.Scale=fit*END
       tw(scale,{Scale=fit},T,Enum.EasingStyle.Quint)
-      self:_fadeIn(T*0.8)
+      gfade(root,1,nil)
+      gfade(root,0,T*0.9)
       task.delay(T*1.3+0.03,function()
         self._minAnim=nil
         if self._destroyed then return end
@@ -4820,6 +4828,7 @@ function aa:Minimize(m)
   end)
   if not ok then
     self._minAnim=nil
+    gfade(root,0,nil)
     if self.Minimized~=m then origMin(self,m) end
   end
 end
@@ -5599,6 +5608,122 @@ if type(origSlider)=='function' then
     end)
     return el
   end
+end
+end)()
+
+;(function()
+local V=h._visual
+local tw,mk=V.tw,V.mk
+local RunService=game:GetService('RunService')
+
+-- Window:SetWatermark(true | false | {Corner="TopLeft"|"TopRight"|"BottomLeft"|"BottomRight", Fps=true, Ping=true, Text="..."})
+-- Window opts: Watermark = true | {same options}. A small always-on pill in a screen corner.
+function V.watermark(win,o)
+  local old=win._watermark
+  if old then pcall(function() old:Destroy() end) win._watermark=nil end
+  if o==nil or o==false then win._watermarkOpts=nil return end
+  if o==true then o={} end
+  if type(o)~='table' then return end
+  win._watermarkOpts=o
+  local corner=tostring(o.Corner or 'TopLeft')
+  local right=corner:find('Right')~=nil
+  local bottom=corner:find('Bottom')~=nil
+  local inset=0
+  if not bottom and type(getTopbarHeight)=='function' then
+    local ok,v=pcall(getTopbarHeight)
+    if ok and tonumber(v) then inset=math.clamp(v,0,60) end
+  end
+  local f=mk('Frame',{
+    Name='NU_Watermark',AnchorPoint=Vector2.new(right and 1 or 0,bottom and 1 or 0),
+    Position=UDim2.new(right and 1 or 0,right and -12 or 12,bottom and 1 or 0,bottom and -12 or 12+inset),
+    Size=UDim2.fromOffset(0,h.Touch and 30 or 28),AutomaticSize=Enum.AutomaticSize.X,
+    BackgroundColor3=u.Surface,BackgroundTransparency=0.08,BorderSizePixel=0,ZIndex=15,Active=false},win.Gui)
+  mk('UICorner',{CornerRadius=UDim.new(1,0)},f)
+  mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.4},f)
+  mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(150,150,158)),Rotation=90},f)
+  mk('UIPadding',{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,13)},f)
+  mk('UIListLayout',{
+    FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
+    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},f)
+  local lg=win._logo
+  if lg and lg.Image and lg.Image~='' then
+    local img=mk('ImageLabel',{
+      Size=UDim2.fromOffset(16,16),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,LayoutOrder=1,ZIndex=16,
+      Image=lg.Image,ImageColor3=lg.ImageColor3,ImageRectOffset=lg.ImageRectOffset,ImageRectSize=lg.ImageRectSize},f)
+  end
+  mk('TextLabel',{
+    Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
+    Text=tostring(o.Text or (win._titleLabel and win._titleLabel.Text) or 'Nucleus'),TextSize=13,TextColor3=u.Text,
+    FontFace=w.Medium,LayoutOrder=2,ZIndex=16},f)
+  local stats
+  if o.Fps~=false or o.Ping~=false then
+    mk('Frame',{Size=UDim2.fromOffset(1,12),BackgroundColor3=u.StrokeHover,BackgroundTransparency=0.3,
+      BorderSizePixel=0,LayoutOrder=3,ZIndex=16},f)
+    stats=mk('TextLabel',{
+      Size=UDim2.fromOffset(0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
+      Text='-- fps',TextSize=12,TextColor3=u.Muted,FontFace=w.Regular,LayoutOrder=4,ZIndex=16},f)
+  end
+  win._watermark=f
+  if stats then
+    local acc,frames=0,0
+    local conn
+    conn=RunService.Heartbeat:Connect(function(dt)
+      if not f.Parent then conn:Disconnect() return end
+      frames=frames+1 acc=acc+dt
+      if acc<0.5 then return end
+      local parts={}
+      if o.Fps~=false then table.insert(parts,math.floor(frames/acc+0.5)..' fps') end
+      if o.Ping~=false then
+        local ok,p=pcall(function() return game:GetService('Stats').Network.ServerStatsItem['Data Ping']:GetValue() end)
+        if ok and tonumber(p) then table.insert(parts,math.floor(p+0.5)..' ms') end
+      end
+      stats.Text=table.concat(parts,'  \u{b7}  ')
+      frames,acc=0,0
+    end)
+    table.insert(win._connections,conn)
+  end
+  if V.fadeIn then V.fadeIn(f,0,0.5) end
+end
+function aa:SetWatermark(o)
+  pcall(V.watermark,self,o)
+  return self
+end
+
+-- minimized bar: slimmer pill, softer text, gradient surface
+local origBar=aa._miniBar
+function aa:_miniBar()
+  local fresh=self._miniBarFrame==nil
+  local bar=origBar(self)
+  if fresh and bar then
+    pcall(function()
+      bar.Size=UDim2.fromOffset(0,40)
+      bar.BackgroundColor3=u.Surface
+      bar.BackgroundTransparency=0.05
+      local cr=bar:FindFirstChildOfClass('UICorner') if cr then cr.CornerRadius=UDim.new(1,0) end
+      local pd=bar:FindFirstChildOfClass('UIPadding')
+      if pd then pd.PaddingLeft=UDim.new(0,12) pd.PaddingRight=UDim.new(0,6) end
+      local ll=bar:FindFirstChildOfClass('UIListLayout') if ll then ll.Padding=UDim.new(0,8) end
+      mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(150,150,158)),Rotation=90},bar)
+      for _,c in ipairs(bar:GetChildren()) do
+        if c:IsA('ImageLabel') then c.Size=UDim2.fromOffset(22,22)
+        elseif c:IsA('TextButton') and c.Name~='Toggle' then
+          c.Size=UDim2.fromOffset(28,28)
+          local cc=c:FindFirstChildOfClass('UICorner') if cc then cc.CornerRadius=UDim.new(1,0) end
+        elseif c:IsA('TextLabel') and c.Name=='Stats' then c.TextSize=12
+        elseif c:IsA('Frame') and c.Name=='Text' then
+          local tl=c:FindFirstChildOfClass('UIListLayout')
+          if tl then
+            tl.FillDirection=Enum.FillDirection.Horizontal
+            tl.VerticalAlignment=Enum.VerticalAlignment.Center
+            tl.Padding=UDim.new(0,8)
+          end
+          local ti=c:FindFirstChild('Title') if ti then ti.TextSize=13 ti.FontFace=w.Medium end
+          local inf=c:FindFirstChild('Info') if inf then inf.TextSize=12 end
+        end
+      end
+    end)
+  end
+  return bar
 end
 end)()
 
