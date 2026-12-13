@@ -4748,7 +4748,7 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
-h.PatchBuild='ui-polish-r12'
+h.PatchBuild='ui-polish-r13'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 -- minimize uses the same motion as the library's own close and open (small scale change plus a fade), so it looks
 -- like part of the UI. The mini bar appears where the window was, not in a corner. Touch keeps the instant behaviour.
@@ -5886,6 +5886,760 @@ function K:Slider(...)
     end
   end)
   return el
+end
+end)()
+
+;(function()
+local V=h._visual
+local tw,mk=V.tw,V.mk
+local HttpService=game:GetService('HttpService')
+local RunService=game:GetService('RunService')
+local W=Color3.new(1,1,1)
+local BLACK=Color3.new(0,0,0)
+
+---------------------------------------------------------------------------------------------------
+-- Config manager: name box + Create, one row per saved config (number badge, name, created time and
+-- five icon buttons: autoload, overwrite, rename, delete, load). Keeps the old extras underneath.
+---------------------------------------------------------------------------------------------------
+local function clean(n)
+  n=tostring(n or ''):gsub('[%c/\\:%*%?"<>|]',''):gsub('%.%.+','.'):gsub('^[%s%.]+',''):gsub('[%s%.]+$','')
+  if n=='' then return nil end
+  return n
+end
+local function ensure(folder)
+  pcall(function()
+    if type(isfolder)~='function' or type(makefolder)~='function' then return end
+    local cur=''
+    for seg in string.gmatch(folder,'[^/]+') do
+      cur=cur=='' and seg or (cur..'/'..seg)
+      if not isfolder(cur) then makefolder(cur) end
+    end
+  end)
+end
+local function metaFile(win) return tostring(win.ConfigFolder)..'/configs.meta' end
+local function readMeta(win)
+  local m={Created={}}
+  pcall(function()
+    local f=metaFile(win)
+    if isfile(f) then
+      local d=HttpService:JSONDecode(readfile(f))
+      if type(d)=='table' then
+        m.Created=type(d.Created)=='table' and d.Created or {}
+        m.Auto=d.Auto
+      end
+    end
+  end)
+  return m
+end
+local function writeMeta(win,m)
+  pcall(function()
+    ensure(win.ConfigFolder)
+    writefile(metaFile(win),HttpService:JSONEncode({Created=m.Created,Auto=m.Auto}))
+  end)
+end
+
+function K:ConfigManager(opts)
+  local win=self.Window
+  local api={}
+  local title='Configs'
+  if type(opts)=='table' and opts.Name then title=tostring(opts.Name) elseif type(opts)=='string' then title=opts end
+  self:Section(title)
+
+  local meta=readMeta(win)
+  local typed=''
+  local touch=h.Touch
+  local BTN=touch and 36 or 30
+
+  -- autoload: once per window, applies the config marked with the bolt
+  if not win._cfgAutoDone then
+    win._cfgAutoDone=true
+    if meta.Auto then
+      task.delay(0.3,function()
+        if win._destroyed then return end
+        pcall(function() win:LoadConfig(meta.Auto) end)
+      end)
+    end
+  end
+
+  local box=mk('Frame',{
+    Name='NU_configs',Size=UDim2.new(1,0,0,0),AutomaticSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,
+    BorderSizePixel=0,LayoutOrder=self:_nextOrder()},self.List)
+  box:SetAttribute(i.ATTR_NO_DRAG,true)
+  mk('UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},box)
+  local top=mk('Frame',{Size=UDim2.new(1,0,0,40),BackgroundTransparency=1,LayoutOrder=1},box)
+  local listF=mk('Frame',{
+    Size=UDim2.new(1,0,0,0),AutomaticSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,LayoutOrder=2},box)
+  mk('UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},listF)
+
+  local function notify(t,c,ty)
+    pcall(function() win:Notify({Title=t,Content=c,Type=ty or 'Info',Duration=3}) end)
+  end
+  local function card(parent,h2,order)
+    local c=mk('Frame',{Size=UDim2.new(1,0,0,h2),BackgroundColor3=u.Surface2,BorderSizePixel=0,LayoutOrder=order},parent)
+    mk('UICorner',{CornerRadius=UDim.new(0,10)},c)
+    local st=mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0},c)
+    pcall(V.sg,st)
+    mk('UIGradient',{Color=ColorSequence.new(W,Color3.fromRGB(214,214,220)),Rotation=90},c)
+    return c,st
+  end
+  local function iconBtn(parent,icon,size,active)
+    local b=mk('TextButton',{
+      Size=UDim2.fromOffset(size,size),BackgroundColor3=active and u.Accent:Lerp(u.Surface3,0.78) or u.Surface3,
+      AutoButtonColor=false,Text='',BorderSizePixel=0},parent)
+    mk('UICorner',{CornerRadius=UDim.new(0,8)},b)
+    local st=mk('UIStroke',{Color=active and u.Accent or u.Stroke,Thickness=1,Transparency=active and 0.3 or 0.45},b)
+    mk('UIGradient',{Color=ColorSequence.new(W,Color3.fromRGB(190,190,198)),Rotation=90},b)
+    local img=mk('ImageLabel',{
+      AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(15,15),
+      BackgroundTransparency=1,ImageColor3=active and u.Accent or u.Muted,ScaleType=Enum.ScaleType.Fit},b)
+    setIcon(img,icon)
+    local base=b.BackgroundColor3
+    b.MouseEnter:Connect(function()
+      tw(b,{BackgroundColor3=base:Lerp(W,0.07)},0.15) tw(img,{ImageColor3=active and u.Accent or u.Text},0.15)
+      tw(st,{Color=u.StrokeHover},0.15)
+    end)
+    b.MouseLeave:Connect(function()
+      tw(b,{BackgroundColor3=base},0.25) tw(img,{ImageColor3=active and u.Accent or u.Muted},0.25)
+      tw(st,{Color=active and u.Accent or u.Stroke},0.25)
+    end)
+    return b,img
+  end
+
+  local function exists(nm)
+    for _,n in ipairs(win:ListConfigs()) do if n:lower()==nm:lower() then return true end end
+    return false
+  end
+  local buildRows
+
+  local function doSave(nm,isNew)
+    local ok,err=win:SaveConfig(nm)
+    if ok then
+      meta=readMeta(win)
+      if isNew or not meta.Created[nm] then meta.Created[nm]=os.time() end
+      writeMeta(win,meta)
+    end
+    notify(ok and (isNew and 'Config created' or 'Config saved') or 'Save failed',ok and nm or tostring(err),ok and 'Success' or 'Error')
+    buildRows()
+    return ok
+  end
+  local function doLoad(nm)
+    local ok,err=win:LoadConfig(nm)
+    notify(ok and 'Config loaded' or 'Load failed',ok and nm or tostring(err),ok and 'Success' or 'Error')
+    buildRows()
+  end
+  local function doDelete(nm)
+    local ok,err=win:DeleteConfig(nm)
+    if ok then
+      meta=readMeta(win) meta.Created[nm]=nil if meta.Auto==nm then meta.Auto=nil end writeMeta(win,meta)
+    end
+    notify(ok and 'Config deleted' or 'Delete failed',ok and nm or tostring(err),ok and 'Info' or 'Error')
+    buildRows()
+  end
+  local function doRename(old,new)
+    new=clean(new)
+    if not new or new==old then return false end
+    if exists(new) then notify('Rename failed','"'..new..'" already exists','Error') return false end
+    local fo=tostring(win.ConfigFolder)..'/'..old..'.json'
+    local fn=tostring(win.ConfigFolder)..'/'..new..'.json'
+    local ok,err=pcall(function()
+      writefile(fn,readfile(fo))
+      if type(delfile)=='function' then delfile(fo) end
+    end)
+    if not ok then notify('Rename failed',tostring(err),'Error') return false end
+    meta=readMeta(win)
+    meta.Created[new]=meta.Created[old] meta.Created[old]=nil
+    if meta.Auto==old then meta.Auto=new end
+    writeMeta(win,meta)
+    if win.ConfigName==old then win.ConfigName=new end
+    notify('Config renamed',old..'  >  '..new,'Success')
+    return true
+  end
+
+  buildRows=function()
+    if not listF.Parent then return end
+    for _,c in ipairs(listF:GetChildren()) do
+      if not c:IsA('UIListLayout') then c:Destroy() end
+    end
+    meta=readMeta(win)
+    local names=win:ListConfigs()
+    if #names==0 then
+      local c=card(listF,64,1)
+      mk('TextLabel',{
+        Size=UDim2.new(1,0,0,20),Position=UDim2.new(0,0,0.5,-18),BackgroundTransparency=1,Text='No configs yet',
+        TextSize=14,TextColor3=u.Text,FontFace=w.Medium,ZIndex=2},c)
+      mk('TextLabel',{
+        Size=UDim2.new(1,0,0,16),Position=UDim2.new(0,0,0.5,3),BackgroundTransparency=1,
+        Text='Type a name above and press Create',TextSize=12,TextColor3=u.Muted,FontFace=w.Regular,ZIndex=2},c)
+      return
+    end
+    for idx,nm in ipairs(names) do
+      local c=card(listF,touch and 64 or 58,idx)
+      local A=u.Accent
+      local badge=mk('Frame',{
+        AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,14,0.5,0),Size=UDim2.fromOffset(28,28),
+        BackgroundColor3=W,BorderSizePixel=0},c)
+      mk('UICorner',{CornerRadius=UDim.new(0,8)},badge)
+      mk('UIGradient',{Color=ColorSequence.new(A:Lerp(W,0.12),A:Lerp(BLACK,0.35)),Rotation=90},badge)
+      local bs=mk('UIStroke',{Color=A:Lerp(W,0.3),Thickness=1,Transparency=0.6},badge)
+      mk('TextLabel',{
+        Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Text=tostring(idx),TextSize=13,
+        TextColor3=u.AccentDark or W,FontFace=w.Bold,TextXAlignment=Enum.TextXAlignment.Center},badge)
+      local btnW=BTN*5+6*4
+      local nameL=mk('TextLabel',{
+        Position=UDim2.new(0,54,0.5,-17),Size=UDim2.new(1,-(54+btnW+22),0,18),BackgroundTransparency=1,Text=nm,
+        TextSize=14,TextColor3=u.Text,FontFace=w.Medium,TextXAlignment=Enum.TextXAlignment.Left,
+        TextTruncate=Enum.TextTruncate.AtEnd},c)
+      pcall(function() nameL.FontFace=Font.new(w.Regular.Family,Enum.FontWeight.SemiBold) end)
+      local created=meta.Created[nm]
+      local sub='Saved config'
+      if tonumber(created) then
+        local okd,txt=pcall(os.date,'%H:%M:%S %d/%m/%Y',created)
+        if okd then sub='Created at '..txt end
+      end
+      local active=(win.ConfigName==nm)
+      local subL=mk('TextLabel',{
+        Position=UDim2.new(0,54,0.5,2),Size=UDim2.new(1,-(54+btnW+22),0,16),BackgroundTransparency=1,RichText=true,
+        Text=sub..(active and ('   <font color="#'..A:ToHex()..'">active</font>') or ''),
+        TextSize=12,TextColor3=u.Muted,FontFace=w.Regular,TextXAlignment=Enum.TextXAlignment.Left,
+        TextTruncate=Enum.TextTruncate.AtEnd},c)
+      local holder=mk('Frame',{
+        AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-12,0.5,0),Size=UDim2.fromOffset(btnW,BTN),
+        BackgroundTransparency=1},c)
+      mk('UIListLayout',{
+        FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
+        HorizontalAlignment=Enum.HorizontalAlignment.Right,SortOrder=Enum.SortOrder.LayoutOrder,
+        Padding=UDim.new(0,6)},holder)
+      local isAuto=(meta.Auto==nm)
+      local bAuto=iconBtn(holder,'zap',BTN,isAuto) bAuto.LayoutOrder=1
+      local bSave=iconBtn(holder,'save',BTN) bSave.LayoutOrder=2
+      local bEdit=iconBtn(holder,'pencil',BTN) bEdit.LayoutOrder=3
+      local bDel=iconBtn(holder,'trash-2',BTN) bDel.LayoutOrder=4
+      local bLoad=iconBtn(holder,'play',BTN) bLoad.LayoutOrder=5
+      bAuto.MouseButton1Click:Connect(function()
+        meta=readMeta(win)
+        if meta.Auto==nm then meta.Auto=nil else meta.Auto=nm end
+        writeMeta(win,meta)
+        notify(meta.Auto and 'Autoload on' or 'Autoload off',meta.Auto and (nm..' loads when the script starts') or nm,'Info')
+        buildRows()
+      end)
+      bSave.MouseButton1Click:Connect(function() doSave(nm,false) end)
+      bLoad.MouseButton1Click:Connect(function() doLoad(nm) end)
+      bDel.MouseButton1Click:Connect(function()
+        win:Confirm({Title='Delete config',Content='Remove '..nm..'? This cannot be undone.',Icon='trash-2',
+          ConfirmText='Delete',Callback=function() doDelete(nm) end})
+      end)
+      bEdit.MouseButton1Click:Connect(function()
+        if nameL:GetAttribute('NU_edit') then return end
+        nameL:SetAttribute('NU_edit',true)
+        local tb=mk('TextBox',{
+          Position=nameL.Position-UDim2.fromOffset(6,3),Size=nameL.Size+UDim2.fromOffset(6,6),
+          BackgroundColor3=u.Surface3,BorderSizePixel=0,Text=nm,TextSize=14,TextColor3=u.Text,FontFace=w.Medium,
+          TextXAlignment=Enum.TextXAlignment.Left,ClearTextOnFocus=false,ZIndex=3},c)
+        mk('UICorner',{CornerRadius=UDim.new(0,6)},tb)
+        mk('UIPadding',{PaddingLeft=UDim.new(0,6)},tb)
+        mk('UIStroke',{Color=u.Accent,Thickness=1,Transparency=0.4},tb)
+        nameL.Visible=false
+        tb:CaptureFocus()
+        tb.FocusLost:Connect(function(enter)
+          if enter and doRename(nm,tb.Text) then buildRows() return end
+          tb:Destroy() nameL.Visible=true nameL:SetAttribute('NU_edit',nil)
+        end)
+      end)
+    end
+  end
+
+  local function buildTop()
+    for _,c in ipairs(top:GetChildren()) do c:Destroy() end
+    local createW,refW=touch and 120 or 112,40
+    local inp=mk('Frame',{
+      Size=UDim2.new(1,-(createW+refW+16),1,0),BackgroundColor3=u.Surface2,BorderSizePixel=0},top)
+    mk('UICorner',{CornerRadius=UDim.new(0,10)},inp)
+    local ist=mk('UIStroke',{Color=u.Stroke,Thickness=1},inp)
+    pcall(V.sg,ist)
+    mk('UIGradient',{Color=ColorSequence.new(W,Color3.fromRGB(214,214,220)),Rotation=90},inp)
+    local pen=mk('ImageLabel',{
+      AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,14,0.5,0),Size=UDim2.fromOffset(16,16),
+      BackgroundTransparency=1,ImageColor3=u.Muted,ScaleType=Enum.ScaleType.Fit},inp)
+    setIcon(pen,'pencil')
+    local tb=mk('TextBox',{
+      Position=UDim2.fromOffset(40,0),Size=UDim2.new(1,-50,1,0),BackgroundTransparency=1,Text=typed,
+      PlaceholderText='Config name',PlaceholderColor3=u.Muted,TextColor3=u.Text,TextSize=14,FontFace=w.Regular,
+      TextXAlignment=Enum.TextXAlignment.Left,ClearTextOnFocus=false,ClipsDescendants=true},inp)
+    tb.Focused:Connect(function() tw(ist,{Color=u.Accent},0.2) tw(pen,{ImageColor3=u.Accent},0.2) end)
+    tb:GetPropertyChangedSignal('Text'):Connect(function() typed=tb.Text end)
+
+    local function create()
+      local nm=clean(typed)
+      if not nm then
+        local n=1
+        while exists('config '..n) do n=n+1 end
+        nm='config '..n
+      end
+      if exists(nm) then notify('Name taken','"'..nm..'" already exists. Use its save button to overwrite.','Error') return end
+      if doSave(nm,true) then typed='' tb.Text='' end
+    end
+    tb.FocusLost:Connect(function(enter)
+      tw(ist,{Color=u.Stroke},0.25) tw(pen,{ImageColor3=u.Muted},0.25)
+      if enter then create() end
+    end)
+
+    local cb=mk('TextButton',{
+      AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-(refW+8),0,0),Size=UDim2.fromOffset(createW,40),
+      BackgroundColor3=u.Surface2,AutoButtonColor=false,Text='',BorderSizePixel=0},top)
+    mk('UICorner',{CornerRadius=UDim.new(0,10)},cb)
+    local cst=mk('UIStroke',{Color=u.Stroke,Thickness=1},cb)
+    pcall(V.sg,cst)
+    mk('UIGradient',{Color=ColorSequence.new(W,Color3.fromRGB(214,214,220)),Rotation=90},cb)
+    local plus=mk('ImageLabel',{
+      AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,16,0.5,0),Size=UDim2.fromOffset(15,15),
+      BackgroundTransparency=1,ImageColor3=u.Text,ScaleType=Enum.ScaleType.Fit},cb)
+    setIcon(plus,'plus')
+    mk('TextLabel',{
+      Position=UDim2.fromOffset(42,0),Size=UDim2.new(1,-50,1,0),BackgroundTransparency=1,Text='Create',TextSize=14,
+      TextColor3=u.Text,FontFace=w.Medium,TextXAlignment=Enum.TextXAlignment.Left},cb)
+    cb.MouseEnter:Connect(function() tw(cb,{BackgroundColor3=u.Surface2:Lerp(u.Surface3,0.5)},0.15) tw(cst,{Color=u.StrokeHover},0.15) end)
+    cb.MouseLeave:Connect(function() tw(cb,{BackgroundColor3=u.Surface2},0.25) tw(cst,{Color=u.Stroke},0.25) end)
+    cb.MouseButton1Click:Connect(create)
+
+    local rb=mk('TextButton',{
+      AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,0,0,0),Size=UDim2.fromOffset(refW,40),
+      BackgroundColor3=u.Surface2,AutoButtonColor=false,Text='',BorderSizePixel=0},top)
+    mk('UICorner',{CornerRadius=UDim.new(0,10)},rb)
+    local rst=mk('UIStroke',{Color=u.Stroke,Thickness=1},rb)
+    pcall(V.sg,rst)
+    mk('UIGradient',{Color=ColorSequence.new(W,Color3.fromRGB(214,214,220)),Rotation=90},rb)
+    local ri=mk('ImageLabel',{
+      AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(16,16),
+      BackgroundTransparency=1,ImageColor3=u.Text,ScaleType=Enum.ScaleType.Fit},rb)
+    setIcon(ri,'refresh-cw')
+    rb.MouseEnter:Connect(function() tw(rb,{BackgroundColor3=u.Surface2:Lerp(u.Surface3,0.5)},0.15) tw(rst,{Color=u.StrokeHover},0.15) end)
+    rb.MouseLeave:Connect(function() tw(rb,{BackgroundColor3=u.Surface2},0.25) tw(rst,{Color=u.Stroke},0.25) end)
+    rb.MouseButton1Click:Connect(function()
+      ri.Rotation=0
+      tw(ri,{Rotation=360},0.6,Enum.EasingStyle.Quint)
+      buildRows()
+    end)
+  end
+
+  buildTop()
+  buildRows()
+  if type(h._themeListeners)=='table' then
+    table.insert(h._themeListeners,function()
+      local function again() if box.Parent then buildTop() buildRows() end end
+      task.delay(0.15,again) task.delay(0.8,again)
+    end)
+  end
+
+  function api:Refresh() buildRows() end
+  function api:Save(nm) nm=clean(nm) or clean(win.ConfigName) or 'default' return doSave(nm,not exists(nm)) end
+  function api:Load(nm) nm=clean(nm) or win.ConfigName doLoad(nm) end
+  function api:Delete(nm) nm=clean(nm) if nm then doDelete(nm) end end
+
+  -- the extras from the old manager
+  self:Section('Tools')
+  self:Button({Name='Export to clipboard',Desc='Copy every setting as text to share or back up',Icon='copy',
+    Callback=function() local t=win:ExportConfig() if t then h:Copy(t) end end})
+  local imp=''
+  self:Input({Name='Import config',Placeholder='Paste config text',Callback=function(t) imp=t end})
+  self:Button({Name='Apply imported config',Icon='download',Callback=function()
+    local ok,n=win:ImportConfig(imp)
+    notify(ok and 'Config imported' or 'Import failed',ok and ('Applied '..n..' settings.') or tostring(n),ok and 'Success' or 'Error')
+  end})
+  self:Button({Name='Reset to defaults',Icon='rotate-ccw',Style='Danger',Callback=function()
+    win:Confirm({Title='Reset settings',Content='Put every setting back to its default value?',Icon='rotate-ccw',
+      ConfirmText='Reset',Callback=function()
+        local n=win:ResetConfig()
+        notify('Settings reset',n..' settings back to default.','Info')
+      end})
+  end})
+  self:Toggle({Name='Auto save',Desc='Save whenever a flagged element changes',Default=win._autoSaveEnabled,
+    Callback=function(v) win:SetAutoSave(v) end})
+  return api
+end
+
+---------------------------------------------------------------------------------------------------
+-- Watermark: [timer]  ( logo  Name  version )  [fps . ping], centered at the top by default.
+-- Window:SetWatermark(true | false | {Corner="TopCenter"|"TopLeft"|"TopRight"|"BottomCenter"|"BottomLeft"|"BottomRight",
+--   Fps=true, Ping=true, Timer=true, Text="...", Version="v1.0"|false, Game=false|true, GameName="..."})
+---------------------------------------------------------------------------------------------------
+local function plainName(t)
+  local out={}
+  local ok=pcall(function()
+    for _,cp in utf8.codes(t) do
+      if cp>=32 and cp<0x2000 then table.insert(out,utf8.char(cp)) end
+    end
+  end)
+  local r=ok and table.concat(out) or t
+  r=r:gsub('%s+',' '):gsub('^%s+',''):gsub('%s+$','')
+  return r
+end
+function V.watermark(win,o)
+  local old=win._watermark
+  if old then pcall(function() old:Destroy() end) win._watermark=nil end
+  if o==nil or o==false then win._watermarkOpts=nil return end
+  if o==true then o={} end
+  if type(o)~='table' then return end
+  win._watermarkOpts=o
+  local corner=tostring(o.Corner or 'TopCenter')
+  local center=corner:find('Center')~=nil
+  local right=corner:find('Right')~=nil
+  local bottom=corner:find('Bottom')~=nil
+  local inset=0
+  if not bottom and type(getTopbarHeight)=='function' then
+    local ok,v=pcall(getTopbarHeight)
+    if ok and tonumber(v) then inset=math.clamp(v,0,60) end
+  end
+  local H=h.Touch and 36 or 32
+  local ax=center and 0.5 or (right and 1 or 0)
+  local f=mk('Frame',{
+    Name='NU_Watermark',AnchorPoint=Vector2.new(ax,bottom and 1 or 0),
+    Position=UDim2.new(ax,center and 0 or (right and -12 or 12),bottom and 1 or 0,bottom and -10 or 10+inset),
+    Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,BorderSizePixel=0,
+    ZIndex=15,Active=false},win.Gui)
+  mk('UIListLayout',{
+    FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
+    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,12)},f)
+
+  local sideG={}
+  local function side(order)
+    local l=mk('TextLabel',{
+      Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,RichText=true,Text='',
+      TextSize=15,TextColor3=W,FontFace=w.Medium,TextXAlignment=Enum.TextXAlignment.Center,
+      TextYAlignment=Enum.TextYAlignment.Center,LayoutOrder=order,ZIndex=16},f)
+    pcall(function() l.FontFace=Font.new(w.Regular.Family,Enum.FontWeight.SemiBold) end)
+    mk('UIStroke',{Color=BLACK,Thickness=1.2,Transparency=0.45,ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual},l)
+    table.insert(sideG,mk('UIGradient',{Rotation=90},l))
+    return l
+  end
+  local startAt=os.clock()
+  local timeL=(o.Timer~=false) and side(1) or nil
+
+  -- centre pill
+  local pill=mk('Frame',{
+    Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundColor3=W,BackgroundTransparency=0.03,
+    BorderSizePixel=0,LayoutOrder=2,ZIndex=16},f)
+  mk('UICorner',{CornerRadius=UDim.new(1,0)},pill)
+  local fillG=mk('UIGradient',{Rotation=20},pill)
+  local pst=mk('UIStroke',{Color=W,Thickness=1,Transparency=0.2},pill)
+  local pstG=mk('UIGradient',{Rotation=0,Transparency=NumberSequence.new(0,0.7)},pst)
+  local lg=win._logo
+  local hasLogo=lg and lg.Image and lg.Image~=''
+  local inner=mk('Frame',{
+    Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,BorderSizePixel=0,ZIndex=16},pill)
+  mk('UIPadding',{PaddingLeft=UDim.new(0,hasLogo and 4 or 14),PaddingRight=UDim.new(0,14)},inner)
+  mk('UIListLayout',{
+    FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
+    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},inner)
+  -- shine sweep (clipped to the pill shape)
+  local clip=mk('CanvasGroup',{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,BorderSizePixel=0,ZIndex=30},pill)
+  mk('UICorner',{CornerRadius=UDim.new(1,0)},clip)
+  local sh=mk('Frame',{
+    AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0,-40,0.5,0),Size=UDim2.new(0,34,1,24),
+    BackgroundColor3=W,BackgroundTransparency=0.45,BorderSizePixel=0,Rotation=16,Visible=false,ZIndex=31},clip)
+  mk('UIGradient',{Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(0.5,0.2),NumberSequenceKeypoint.new(1,1)})},sh)
+  local function shine()
+    if h.Touch or h.Animations~=true or not pill.Parent then return end
+    sh.Position=UDim2.new(0,-40,0.5,0) sh.Visible=true
+    tw(sh,{Position=UDim2.new(0,pill.AbsoluteSize.X+40,0.5,0)},0.9,Enum.EasingStyle.Quint,Enum.EasingDirection.InOut)
+    task.delay(1,function() if sh.Parent then sh.Visible=false end end)
+  end
+  local badgeG,badgeSG
+  if hasLogo then
+    local badge=mk('Frame',{
+      Size=UDim2.fromOffset(H-8,H-8),BackgroundColor3=W,BorderSizePixel=0,LayoutOrder=1,ZIndex=17},inner)
+    mk('UICorner',{CornerRadius=UDim.new(1,0)},badge)
+    badgeG=mk('UIGradient',{Rotation=90},badge)
+    local bs=mk('UIStroke',{Color=W,Thickness=1,Transparency=0.4},badge)
+    badgeSG=mk('UIGradient',{Rotation=90,Transparency=NumberSequence.new(0,0.8)},bs)
+    mk('ImageLabel',{
+      AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(H-16,H-16),
+      BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,ZIndex=18,Image=lg.Image,ImageColor3=lg.ImageColor3,
+      ImageRectOffset=lg.ImageRectOffset,ImageRectSize=lg.ImageRectSize},badge)
+  end
+  local nameL=mk('TextLabel',{
+    Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
+    Text=tostring(o.Text or (win._titleLabel and win._titleLabel.Text) or 'Nucleus'),TextSize=14,TextColor3=W,
+    FontFace=w.Medium,TextYAlignment=Enum.TextYAlignment.Center,LayoutOrder=2,ZIndex=17},inner)
+  pcall(function() nameL.FontFace=Font.new(w.Regular.Family,Enum.FontWeight.Bold) end)
+  local nameG=mk('UIGradient',{Rotation=90},nameL)
+  local verText=o.Version
+  if verText==nil and win._subtitleLabel then verText=win._subtitleLabel.Text end
+  local verL
+  if verText and tostring(verText)~='' and o.Version~=false then
+    verL=mk('TextLabel',{
+      Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,Text=tostring(verText),
+      TextSize=12,TextColor3=u.Muted,FontFace=w.Medium,TextYAlignment=Enum.TextYAlignment.Center,LayoutOrder=3,ZIndex=17},inner)
+  end
+
+  -- optional game name on the left
+  local gameName=''
+  if o.Game==true then
+    gameName=plainName(tostring(o.GameName or game.Name or ''))
+    if not o.GameName then
+      task.spawn(function()
+        local ok,info=pcall(function() return game:GetService('MarketplaceService'):GetProductInfo(game.PlaceId) end)
+        if ok and type(info)=='table' and type(info.Name)=='string' and info.Name~='' then gameName=plainName(info.Name) end
+      end)
+    end
+  end
+
+  local statL=(o.Fps~=false or o.Ping~=false) and side(3) or nil
+  local fpsV,pingV='--','--'
+  local function setText()
+    local unit=u.Muted:Lerp(W,0.35):ToHex()
+    if timeL then
+      local t=math.floor(os.clock()-startAt)
+      local s=t>=3600 and string.format('%d:%02d:%02d',t//3600,(t%3600)//60,t%60) or string.format('%02d:%02d',t//60,t%60)
+      timeL.Text=(gameName~='' and ('<font color="#'..unit..'">'..gameName..'</font>   ') or '')..s
+    end
+    if statL then
+      local parts={}
+      if o.Fps~=false then table.insert(parts,fpsV..' <font color="#'..unit..'">fps</font>') end
+      if o.Ping~=false then table.insert(parts,pingV..' <font color="#'..unit..'">ms</font>') end
+      statL.Text=table.concat(parts,'   ')
+    end
+  end
+
+  local baseName=nameL.Text
+  local token=0
+  local function notify(msg,dur)
+    if not f.Parent then return end
+    token=token+1
+    local my=token
+    nameL.Text=tostring(msg)
+    if verL then verL.Visible=false end
+    shine()
+    task.delay(tonumber(dur) or 3,function()
+      if token~=my or not f.Parent then return end
+      token=0
+      nameL.Text=baseName
+      if verL then verL.Visible=true end
+      shine()
+    end)
+  end
+  win._wmNotify=notify
+  local _=0
+  win._wmSetText=function(t) baseName=tostring(t) if token==0 then nameL.Text=baseName end end
+  if o.JoinNotifier==true then
+    local Players=game:GetService('Players')
+    table.insert(win._connections,Players.PlayerAdded:Connect(function(pl) notify(pl.DisplayName..' joined',3) end))
+    table.insert(win._connections,Players.PlayerRemoving:Connect(function(pl) notify(pl.DisplayName..' left',3) end))
+  end
+  task.delay(0.8,shine)
+  task.spawn(function()
+    while f.Parent do
+      task.wait(9)
+      if f.Parent and token==0 then shine() end
+    end
+  end)
+
+  local function paint()
+    if not f.Parent then return end
+    local A=u.Accent
+    fillG.Color=ColorSequence.new(Color3.fromRGB(8,8,12):Lerp(A,0.03),u.Background:Lerp(BLACK,0.4):Lerp(A,0.06),u.Surface:Lerp(A,0.14))
+    pstG.Color=ColorSequence.new(A,u.StrokeHover)
+    if badgeG then
+      badgeG.Color=ColorSequence.new(u.Surface3:Lerp(A,0.12),Color3.fromRGB(7,7,11):Lerp(A,0.05))
+      badgeSG.Color=ColorSequence.new(A,u.StrokeHover)
+    end
+    nameG.Color=ColorSequence.new(W,Color3.fromRGB(176,176,188))
+    for _,g2 in ipairs(sideG) do g2.Color=ColorSequence.new(W,Color3.fromRGB(190,190,200)) end
+    if verL then verL.TextColor3=u.Muted end
+    setText()
+  end
+  paint()
+  if type(h._themeListeners)=='table' then
+    table.insert(h._themeListeners,function() paint() task.delay(0.7,paint) end)
+  end
+  win._watermark=f
+  if not h.Touch and V.fadeIn then pcall(V.fadeIn,f,0.1,0.5) end
+  local acc,frames=0,0
+  local conn
+  conn=RunService.Heartbeat:Connect(function(dt)
+    if not f.Parent then conn:Disconnect() return end
+    frames=frames+1 acc=acc+dt
+    if acc<0.5 then return end
+    fpsV=tostring(math.floor(frames/acc+0.5))
+    local ok,p=pcall(function() return game:GetService('Stats').Network.ServerStatsItem['Data Ping']:GetValue() end)
+    pingV=(ok and tonumber(p)) and tostring(math.floor(p+0.5)) or '--'
+    setText()
+    frames,acc=0,0
+  end)
+  table.insert(win._connections,conn)
+end
+function aa:WatermarkNotify(msg,dur) if self._wmNotify then pcall(self._wmNotify,msg,dur) end return self end
+function aa:SetWatermarkText(t) if self._wmSetText then pcall(self._wmSetText,t) end return self end
+end)()
+
+;(function()
+local V=h._visual
+local tw,mk=V.tw,V.mk
+local W=Color3.new(1,1,1)
+local BLACK=Color3.new(0,0,0)
+local PANEL=196
+
+-- Colour picker: palette with round dragger, rounded hue bar, alpha bar with checkers, hex box.
+-- Callback(color, alpha). Get() still returns the Color3, GetAlpha()/SetAlpha() added.
+function K:ColorPicker(aa)
+  local ab,ac,ad,ae=createRowElement(self,aa,{
+    Title='Name',Description='Desc',Color='Default',CurrentValue='Default',Value='Default'},'Frame')
+  ac.ClipsDescendants=true
+  local hdr=mk('TextButton',{Size=UDim2.new(1,0,0,ae),BackgroundTransparency=1,Text='',AutoButtonColor=false},ac)
+  createTitleBlock(hdr,ab.Name or 'Color',ab.Desc,90)
+  local function ex(o) return exemptFromTheme(o) end
+  local sw=ex(mk('Frame',{
+    AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-34,0.5,0),Size=UDim2.fromOffset(38,20),BorderSizePixel=0},hdr))
+  mk('UICorner',{CornerRadius=UDim.new(0,6)},sw)
+  local swSt=mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.2},sw)
+  pcall(V.sg,swSt)
+  local chev=createChevron(hdr,1,-12)
+
+  local pn=mk('Frame',{
+    Position=UDim2.fromOffset(14,ae+4),Size=UDim2.new(1,-28,0,PANEL),BackgroundTransparency=1,Visible=false},ac)
+
+  -- palette
+  local pal=ex(mk('TextButton',{
+    Size=UDim2.new(1,0,0,112),BackgroundColor3=W,BorderSizePixel=0,Text='',AutoButtonColor=false,ClipsDescendants=true},pn))
+  mk('UICorner',{CornerRadius=UDim.new(0,8)},pal)
+  local palG=mk('UIGradient',{Color=ColorSequence.new(W,Color3.new(1,0,0))},pal)
+  local shade=ex(mk('Frame',{Size=UDim2.fromScale(1,1),BackgroundColor3=BLACK,BorderSizePixel=0},pal))
+  mk('UIGradient',{Rotation=90,Transparency=NumberSequence.new({
+    NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(1,0)})},shade)
+  local pd=ex(mk('Frame',{
+    AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset(14,14),BackgroundTransparency=1,ZIndex=3},pal))
+  mk('UICorner',{CornerRadius=UDim.new(1,0)},pd)
+  mk('UIStroke',{Color=W,Thickness=2},pd)
+  local palSt=mk('UIStroke',{Color=u.Stroke,Thickness=1,Transparency=0.35},pal)
+
+  -- hue bar
+  local hue=ex(mk('TextButton',{
+    Position=UDim2.fromOffset(0,122),Size=UDim2.new(1,0,0,14),BackgroundColor3=W,BorderSizePixel=0,Text='',
+    AutoButtonColor=false},pn))
+  mk('UICorner',{CornerRadius=UDim.new(0,7)},hue)
+  mk('UIGradient',{Color=ColorSequence.new({
+    ColorSequenceKeypoint.new(0,Color3.fromRGB(255,0,0)),ColorSequenceKeypoint.new(1/6,Color3.fromRGB(255,255,0)),
+    ColorSequenceKeypoint.new(2/6,Color3.fromRGB(0,255,0)),ColorSequenceKeypoint.new(3/6,Color3.fromRGB(0,255,255)),
+    ColorSequenceKeypoint.new(4/6,Color3.fromRGB(0,0,255)),ColorSequenceKeypoint.new(5/6,Color3.fromRGB(255,0,255)),
+    ColorSequenceKeypoint.new(1,Color3.fromRGB(255,0,0))})},hue)
+  local hd=ex(mk('Frame',{
+    AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset(4,18),BackgroundColor3=W,BorderSizePixel=0,ZIndex=3},hue))
+  mk('UICorner',{CornerRadius=UDim.new(0,2)},hd)
+  mk('UIStroke',{Color=BLACK,Thickness=1,Transparency=0.55},hd)
+
+  -- alpha bar
+  local alp=ex(mk('TextButton',{
+    Position=UDim2.fromOffset(0,144),Size=UDim2.new(1,0,0,14),BackgroundColor3=Color3.fromRGB(235,235,238),
+    BorderSizePixel=0,Text='',AutoButtonColor=false},pn))
+  mk('UICorner',{CornerRadius=UDim.new(0,7)},alp)
+  local chk=ex(mk('ImageLabel',{
+    Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Tile,TileSize=UDim2.fromOffset(6,6),
+    Image='http://www.roblox.com/asset/?id=18274452449',ZIndex=2},alp))
+  mk('UICorner',{CornerRadius=UDim.new(0,7)},chk)
+  local over=ex(mk('Frame',{Size=UDim2.fromScale(1,1),BackgroundColor3=W,BorderSizePixel=0,ZIndex=3},alp))
+  mk('UICorner',{CornerRadius=UDim.new(0,7)},over)
+  mk('UIGradient',{Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(1,0)})},over)
+  local ad2=ex(mk('Frame',{
+    AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset(4,18),BackgroundColor3=W,BorderSizePixel=0,ZIndex=5},alp))
+  mk('UICorner',{CornerRadius=UDim.new(0,2)},ad2)
+  mk('UIStroke',{Color=BLACK,Thickness=1,Transparency=0.55},ad2)
+
+  -- hex + readout
+  local hx=mk('Frame',{
+    Position=UDim2.fromOffset(0,168),Size=UDim2.fromOffset(110,28),BackgroundColor3=u.Surface,BorderSizePixel=0},pn)
+  mk('UICorner',{CornerRadius=UDim.new(0,8)},hx)
+  local hxSt=addStroke(hx)
+  local box=mk('TextBox',{
+    Position=UDim2.fromOffset(12,0),Size=UDim2.new(1,-20,1,0),BackgroundTransparency=1,Text='',
+    TextColor3=u.Text,TextSize=13,FontFace=w.Regular,TextXAlignment=Enum.TextXAlignment.Left,
+    ClearTextOnFocus=false,TextTruncate=Enum.TextTruncate.None},hx)
+  local info=createLabel({
+    Position=UDim2.fromOffset(120,168),Size=UDim2.new(1,-120,0,28),TextXAlignment=Enum.TextXAlignment.Right,
+    TextSize=12,FontFace=w.Regular,TextColor3=u.Muted,Parent=pn})
+
+  local au={Open=false,Alpha=1}
+  local av=parseColor(ab.Default) or u.Accent
+  local hh,ss,vv=Color3.toHSV(av)
+  local alpha=1
+  local drag
+  local function render(d)
+    local col=Color3.fromHSV(hh,ss,vv)
+    au.Value=col au.Alpha=alpha
+    sw.BackgroundColor3=col
+    sw.BackgroundTransparency=(1-alpha)*0.8
+    palG.Color=ColorSequence.new(W,Color3.fromHSV(hh,1,1))
+    over.BackgroundColor3=col
+    tw(pd,{Position=UDim2.fromScale(ss,1-vv)},d,Enum.EasingStyle.Linear)
+    tw(hd,{Position=UDim2.new(hh,0,0.5,0)},d,Enum.EasingStyle.Linear)
+    tw(ad2,{Position=UDim2.new(alpha,0,0.5,0)},d,Enum.EasingStyle.Linear)
+    if not box:IsFocused() then box.Text=colorToHex(col) end
+    info.Text=string.format('RGB %d, %d, %d   %d%%',math.floor(col.R*255+0.5),math.floor(col.G*255+0.5),
+      math.floor(col.B*255+0.5),math.floor(alpha*100+0.5))
+  end
+  local function update(d,silent)
+    render(d)
+    if not silent then safeCall(ab.Callback,au.Value,alpha) end
+  end
+  function au:Set(c,silent)
+    local q=parseColor(c)
+    if not q then log('ColorPicker:Set expects a Color3 or hex string') return end
+    hh,ss,vv=Color3.toHSV(q)
+    update(0.25,silent)
+    flashStroke(ad)
+  end
+  function au:Get() return au.Value end
+  function au:SetAlpha(a,silent) alpha=math.clamp(tonumber(a) or 1,0,1) update(0.2,silent) end
+  function au:GetAlpha() return alpha end
+  local function setOpen(o)
+    au.Open=o
+    tween(ac,{Size=UDim2.new(1,0,0,o and ae+PANEL+12 or ae)},0.35,Enum.EasingStyle.Quint)
+    chev:Set(o)
+    if o then pn.Visible=true else drag=nil task.delay(0.35,function() if not au.Open then pn.Visible=false end end) end
+  end
+  function au:SetOpen(o) setOpen(o==true) end
+  hdr.MouseButton1Click:Connect(function() setOpen(not au.Open) end)
+
+  local function relX(o,p) return math.clamp((p.X-o.AbsolutePosition.X)/math.max(o.AbsoluteSize.X,1),0,1) end
+  local function relY(o,p) return math.clamp((p.Y-o.AbsolutePosition.Y)/math.max(o.AbsoluteSize.Y,1),0,1) end
+  local function pick(kind,p)
+    if kind=='sv' then ss=relX(pal,p) vv=1-relY(pal,p)
+    elseif kind=='hue' then hh=math.min(relX(hue,p),0.999)
+    else alpha=relX(alp,p) end
+    update(0.05)
+  end
+  local function bind(o,kind,grow,dragger,small,big)
+    o.InputBegan:Connect(function(i2)
+      if isPress(i2) then
+        drag=kind
+        tw(dragger,{Size=big},0.2,Enum.EasingStyle.Quint)
+        pick(kind,getMousePosition())
+      end
+    end)
+  end
+  bind(pal,'sv',true,pd,UDim2.fromOffset(14,14),UDim2.fromOffset(18,18))
+  bind(hue,'hue',true,hd,UDim2.fromOffset(4,18),UDim2.fromOffset(6,20))
+  bind(alp,'alpha',true,ad2,UDim2.fromOffset(4,18),UDim2.fromOffset(6,20))
+  local win=self.Window
+  win:_listen('Changed',function(i2)
+    if not drag or not isMove(i2) then return end
+    pick(drag,getMousePosition())
+  end,au)
+  win:_listen('Ended',function(i2)
+    if drag and isPress(i2) then
+      drag=nil
+      tw(pd,{Size=UDim2.fromOffset(14,14)},0.25,Enum.EasingStyle.Quint)
+      tw(hd,{Size=UDim2.fromOffset(4,18)},0.25,Enum.EasingStyle.Quint)
+      tw(ad2,{Size=UDim2.fromOffset(4,18)},0.25,Enum.EasingStyle.Quint)
+    end
+  end,au)
+  box.Focused:Connect(function() tween(hxSt,{Color=u.StrokeHover},0.15) end)
+  box.FocusLost:Connect(function()
+    tween(hxSt,{Color=u.Stroke},0.15)
+    local r,g,b=box.Text:match('^%s*#?(%x%x)(%x%x)(%x%x)%s*$')
+    if r then au:Set(Color3.fromRGB(tonumber(r,16),tonumber(g,16),tonumber(b,16)))
+    else box.Text=colorToHex(au.Value) end
+  end)
+  render(0)
+  return registerElement(self,ab,au,ac,'ColorPicker')
 end
 end)()
 
