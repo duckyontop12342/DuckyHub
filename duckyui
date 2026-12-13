@@ -4748,7 +4748,7 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
-h.PatchBuild='ui-polish-r15'
+h.PatchBuild='ui-polish-r16'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 -- minimize uses the same motion as the library's own close and open (small scale change plus a fade), so it looks
 -- like part of the UI. The mini bar appears where the window was, not in a corner. Touch keeps the instant behaviour.
@@ -6324,7 +6324,7 @@ function V.watermark(win,o)
   local hasLogo=lg and lg.Image and lg.Image~=''
   local inner=mk('Frame',{
     Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,BorderSizePixel=0,ZIndex=16},pill)
-  mk('UIPadding',{PaddingLeft=UDim.new(0,hasLogo and 8 or 14),PaddingRight=UDim.new(0,14)},inner)
+  mk('UIPadding',{PaddingLeft=UDim.new(0,hasLogo and 8 or 16),PaddingRight=UDim.new(0,16)},inner)
   mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
     SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},inner)
@@ -6338,7 +6338,7 @@ function V.watermark(win,o)
   local nameL=mk('TextLabel',{
     Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
     Text=tostring(o.Text or (win._titleLabel and win._titleLabel.Text) or 'Nucleus'),TextSize=14,TextColor3=W,
-    FontFace=w.Medium,TextYAlignment=Enum.TextYAlignment.Center,LayoutOrder=2,ZIndex=17},inner)
+    FontFace=w.Medium,TextXAlignment=Enum.TextXAlignment.Center,TextYAlignment=Enum.TextYAlignment.Center,LayoutOrder=2,ZIndex=17},inner)
   pcall(function() nameL.FontFace=Font.new(w.Regular.Family,Enum.FontWeight.Bold) end)
   local nameG=mk('UIGradient',{Rotation=90},nameL)
   local verText=o.Version
