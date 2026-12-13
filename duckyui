@@ -4748,7 +4748,7 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
-h.PatchBuild='ui-polish-r11'
+h.PatchBuild='ui-polish-r12'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 -- minimize uses the same motion as the library's own close and open (small scale change plus a fade), so it looks
 -- like part of the UI. The mini bar appears where the window was, not in a corner. Touch keeps the instant behaviour.
@@ -5647,9 +5647,9 @@ function V.watermark(win,o)
     BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=0.02,BorderSizePixel=0,ZIndex=15,Active=false},win.Gui)
   local fillG=mk('UIGradient',{Rotation=25},f)
   mk('UICorner',{CornerRadius=UDim.new(0,12)},f)
-  local frameStroke=mk('UIStroke',{Color=Color3.new(1,1,1),Thickness=1,Transparency=0.3},f)
+  local frameStroke=mk('UIStroke',{Color=Color3.new(1,1,1),Thickness=1,Transparency=0.2},f)
   local strokeG=mk('UIGradient',{Rotation=0,Transparency=NumberSequence.new(0,0.75)},frameStroke)
-  mk('UIPadding',{PaddingLeft=UDim.new(0,7),PaddingRight=UDim.new(0,14)},f)
+  mk('UIPadding',{PaddingLeft=UDim.new(0,7),PaddingRight=UDim.new(0,16)},f)
   mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
     SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,11)},f)
@@ -5665,7 +5665,7 @@ function V.watermark(win,o)
   if lg and lg.Image and lg.Image~='' then
     mk('ImageLabel',{
       AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),
-      Size=UDim2.fromOffset(H-20,H-20),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,ZIndex=17,
+      Size=UDim2.fromOffset(H-17,H-17),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,ZIndex=17,
       Image=lg.Image,ImageColor3=lg.ImageColor3,ImageRectOffset=lg.ImageRectOffset,ImageRectSize=lg.ImageRectSize},badge)
   end
 
@@ -5722,8 +5722,10 @@ function V.watermark(win,o)
   local fpsL,pingL
   local fpsV,pingV='--','--'
   if o.Fps~=false or o.Ping~=false then
+    local dv=mk('Frame',{Size=UDim2.fromOffset(1,16),BackgroundColor3=Color3.new(1,1,1),BorderSizePixel=0,LayoutOrder=3,ZIndex=16},f)
+    table.insert(seps,mk('UIGradient',{Rotation=90,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.9),NumberSequenceKeypoint.new(0.5,0.35),NumberSequenceKeypoint.new(1,0.9)})},dv))
     local col=mk('Frame',{
-      Size=UDim2.fromOffset(0,0),AutomaticSize=Enum.AutomaticSize.XY,BackgroundTransparency=1,LayoutOrder=3,ZIndex=16},f)
+      Size=UDim2.fromOffset(0,0),AutomaticSize=Enum.AutomaticSize.XY,BackgroundTransparency=1,LayoutOrder=4,ZIndex=16},f)
     mk('UIListLayout',{
       SortOrder=Enum.SortOrder.LayoutOrder,HorizontalAlignment=Enum.HorizontalAlignment.Left,Padding=UDim.new(0,2)},col)
     local function stat(order)
@@ -5761,6 +5763,7 @@ function V.watermark(win,o)
     table.insert(h._themeListeners,function() paint() task.delay(0.7,paint) end)
   end
   win._watermark=f
+  if not h.Touch and V.fadeIn then pcall(V.fadeIn,f,0.1,0.5) end
   if fpsL or pingL then
     local acc,frames=0,0
     local conn
