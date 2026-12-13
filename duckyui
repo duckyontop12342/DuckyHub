@@ -4446,6 +4446,7 @@ local function decorate(win,opts)
   pcall(card,win)
   pcall(function() if V.profileClick then V.profileClick(win) end end)
   pcall(V.strokes,win.Gui)
+  pcall(function() if V.descs then V.descs(win.Gui) end end)
   pcall(function() if type(opts)=='table' and opts.Watermark and V.watermark then V.watermark(win,opts.Watermark) end end)
   pcall(V.pressAll,win.Gui)
   pcall(V.watchDialogs,win)
@@ -4747,7 +4748,7 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
-h.PatchBuild='watermark-r9'
+h.PatchBuild='ui-polish-r10'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 -- minimize uses the same motion as the library's own close and open (small scale change plus a fade), so it looks
 -- like part of the UI. The mini bar appears where the window was, not in a corner. Touch keeps the instant behaviour.
@@ -5789,14 +5790,100 @@ function aa:_miniBar()
   local bar=origBar(self)
   if fresh and bar then
     pcall(function()
-      bar.BackgroundColor3=u.Surface
-      local cr=bar:FindFirstChildOfClass('UICorner') if cr then cr.CornerRadius=UDim.new(0,16) end
-      mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(150,150,158)),Rotation=90},bar)
-      local ti=bar:FindFirstChild('Title',true) if ti then ti.TextSize=13 ti.FontFace=w.Medium end
-      local inf=bar:FindFirstChild('Info',true) if inf then inf.TextSize=12 end
+      local WHITE=Color3.new(1,1,1)
+      bar.BackgroundColor3=WHITE
+      bar.BackgroundTransparency=0.02
+      local cr=bar:FindFirstChildOfClass('UICorner') if cr then cr.CornerRadius=UDim.new(0,10) end
+      local fillG=mk('UIGradient',{Rotation=25},bar)
+      -- logo goes into a round gradient badge, like the watermark
+      local logo
+      for _,c in ipairs(bar:GetChildren()) do if c:IsA('ImageLabel') then logo=c break end end
+      local badge,badgeG,badgeSG
+      if logo then
+        badge=mk('Frame',{Size=UDim2.fromOffset(34,34),BackgroundColor3=WHITE,BorderSizePixel=0,
+          LayoutOrder=logo.LayoutOrder,Visible=logo.Visible,ZIndex=41},bar)
+        mk('UICorner',{CornerRadius=UDim.new(1,0)},badge)
+        badgeG=mk('UIGradient',{Rotation=45},badge)
+        local bs=mk('UIStroke',{Color=WHITE,Thickness=1,Transparency=0.35},badge)
+        badgeSG=mk('UIGradient',{Rotation=90,Transparency=NumberSequence.new(0,0.8)},bs)
+        logo.AnchorPoint=Vector2.new(0.5,0.5)
+        logo.Position=UDim2.fromScale(0.5,0.5)
+        logo.Size=UDim2.fromOffset(22,22)
+        logo.ZIndex=42
+        logo.Parent=badge
+      end
+      local function bold(l,weight)
+        pcall(function() l.FontFace=Font.new(w.Regular.Family,weight) end)
+      end
+      local ti=bar:FindFirstChild('Title',true)
+      if ti then ti.TextSize=14 ti.TextColor3=WHITE bold(ti,Enum.FontWeight.Bold) end
+      local inf=bar:FindFirstChild('Info',true)
+      if inf then inf.TextSize=12 inf.TextColor3=WHITE bold(inf,Enum.FontWeight.SemiBold) end
+      local st=bar:FindFirstChild('Stats')
+      if st then st.TextSize=12 bold(st,Enum.FontWeight.Bold) end
+      local function paint()
+        if not bar.Parent then return end
+        local A=u.Accent
+        fillG.Color=ColorSequence.new(u.Background:Lerp(Color3.new(0,0,0),0.55),u.Background:Lerp(A,0.1),u.Surface:Lerp(A,0.16))
+        if badgeG then
+          badgeG.Color=ColorSequence.new(A:Lerp(WHITE,0.15),A:Lerp(Color3.new(0,0,0),0.55))
+          badgeSG.Color=ColorSequence.new(A,u.StrokeHover)
+        end
+        if st then st.TextColor3=u.Muted:Lerp(u.Background,0.3) end
+      end
+      paint()
+      if type(h._themeListeners)=='table' then
+        table.insert(h._themeListeners,function() paint() task.delay(0.7,paint) end)
+      end
     end)
   end
   return bar
+end
+end)()
+
+;(function()
+local V=h._visual
+local tw,mk=V.tw,V.mk
+
+-- descriptions under toggles, sliders, keybinds...: a little smaller and softer, cut with "..." instead of clipping
+local function styleDesc(l)
+  if not l:IsA('TextLabel') or l.Name~='Desc' or l:GetAttribute('NU_desc') then return end
+  l:SetAttribute('NU_desc',true)
+  l.TextSize=12
+  l.TextTransparency=0.1
+  l.TextTruncate=Enum.TextTruncate.AtEnd
+  l.TextYAlignment=Enum.TextYAlignment.Center
+end
+function V.descs(root)
+  if not root or root:GetAttribute('NU_descs') then return end
+  root:SetAttribute('NU_descs',true)
+  for _,d in ipairs(root:GetDescendants()) do styleDesc(d) end
+  root.DescendantAdded:Connect(function(d) task.defer(styleDesc,d) end)
+end
+
+-- slider value chip: taller, wider minimum, softer text and a faint gradient
+local origSlider=K.Slider
+function K:Slider(...)
+  local el=origSlider(self,...)
+  pcall(function()
+    local card=el and el._frame
+    if not card then return end
+    for _,c in ipairs(card:GetChildren()) do
+      if c:IsA('Frame') and c.ClipsDescendants and c.AnchorPoint.X==1 then
+        mk('UISizeConstraint',{MinSize=Vector2.new(60,24)},c)
+        local cr=c:FindFirstChildOfClass('UICorner') if cr then cr.CornerRadius=UDim.new(0,8) end
+        c.BackgroundColor3=u.Surface3
+        mk('UIGradient',{Color=ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(165,165,175)),Rotation=90},c)
+        for _,t in ipairs(c:GetChildren()) do
+          if t:IsA('TextLabel') then
+            t.TextSize=12
+            pcall(function() t.FontFace=Font.new(w.Regular.Family,Enum.FontWeight.SemiBold) end)
+          end
+        end
+      end
+    end
+  end)
+  return el
 end
 end)()
 
