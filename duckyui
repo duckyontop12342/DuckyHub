@@ -4506,7 +4506,8 @@ function V.pressAll(root)
   local function one(d)
     if not d:IsA('TextButton') or SKIP[d.Name] then return end
     local s=d.AbsoluteSize
-    if s.X>=100 and s.Y>=28 then V.press(d,0.975) end
+    -- full-width rows (toggles, buttons, sliders) stay still: scaling them made their text shift on every click
+    if s.X>=100 and s.X<260 and s.Y>=28 then V.press(d,0.975) end
   end
   for _,d in ipairs(root:GetDescendants()) do pcall(one,d) end
   root.DescendantAdded:Connect(function(d)
@@ -4748,7 +4749,7 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
-h.PatchBuild='ui-polish-r17'
+h.PatchBuild='ui-polish-r18'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 -- minimize uses the same motion as the library's own close and open (small scale change plus a fade), so it looks
 -- like part of the UI. The mini bar appears where the window was, not in a corner. Touch keeps the instant behaviour.
