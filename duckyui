@@ -4748,7 +4748,7 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
-h.PatchBuild='ui-polish-r10'
+h.PatchBuild='ui-polish-r11'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 -- minimize uses the same motion as the library's own close and open (small scale change plus a fade), so it looks
 -- like part of the UI. The mini bar appears where the window was, not in a corner. Touch keeps the instant behaviour.
@@ -5639,20 +5639,20 @@ function V.watermark(win,o)
     local ok,v=pcall(getTopbarHeight)
     if ok and tonumber(v) then inset=math.clamp(v,0,60) end
   end
-  local H=h.Touch and 42 or 38
+  local H=h.Touch and 44 or 40
   local f=mk('Frame',{
     Name='NU_Watermark',AnchorPoint=Vector2.new(right and 1 or 0,bottom and 1 or 0),
     Position=UDim2.new(right and 1 or 0,right and -10 or 10,bottom and 1 or 0,bottom and -10 or 10+inset),
     Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,
     BackgroundColor3=Color3.new(1,1,1),BackgroundTransparency=0.02,BorderSizePixel=0,ZIndex=15,Active=false},win.Gui)
   local fillG=mk('UIGradient',{Rotation=25},f)
-  mk('UICorner',{CornerRadius=UDim.new(0,10)},f)
+  mk('UICorner',{CornerRadius=UDim.new(0,12)},f)
   local frameStroke=mk('UIStroke',{Color=Color3.new(1,1,1),Thickness=1,Transparency=0.3},f)
   local strokeG=mk('UIGradient',{Rotation=0,Transparency=NumberSequence.new(0,0.75)},frameStroke)
-  mk('UIPadding',{PaddingLeft=UDim.new(0,8),PaddingRight=UDim.new(0,14)},f)
+  mk('UIPadding',{PaddingLeft=UDim.new(0,7),PaddingRight=UDim.new(0,14)},f)
   mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
-    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,10)},f)
+    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,11)},f)
 
   -- round logo badge
   local badge=mk('Frame',{
@@ -5674,7 +5674,7 @@ function V.watermark(win,o)
     Size=UDim2.fromOffset(0,18),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,LayoutOrder=2,ZIndex=16},f)
   mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
-    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},row)
+    SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,10)},row)
   local seps,order={}, 0
   local function nextOrder() order=order+1 return order end
   local textG={}
@@ -5689,10 +5689,9 @@ function V.watermark(win,o)
   end
   local function sep()
     local d=mk('Frame',{
-      Size=UDim2.fromOffset(7,7),BackgroundColor3=Color3.new(1,1,1),BorderSizePixel=0,
+      Size=UDim2.fromOffset(1,14),BackgroundColor3=Color3.new(1,1,1),BorderSizePixel=0,
       LayoutOrder=nextOrder(),ZIndex=16},row)
-    mk('UICorner',{CornerRadius=UDim.new(1,0)},d)
-    table.insert(seps,mk('UIGradient',{Rotation=90},d))
+    table.insert(seps,mk('UIGradient',{Rotation=90,Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.9),NumberSequenceKeypoint.new(0.5,0.35),NumberSequenceKeypoint.new(1,0.9)})},d))
   end
   local name=text(tostring(o.Text or (win._titleLabel and win._titleLabel.Text) or 'Nucleus'),u.Text)
   pcall(function() name.FontFace=Font.new(w.Regular.Family,Enum.FontWeight.Bold) end)
@@ -5724,13 +5723,13 @@ function V.watermark(win,o)
   local fpsV,pingV='--','--'
   if o.Fps~=false or o.Ping~=false then
     local col=mk('Frame',{
-      Size=UDim2.fromOffset(0,H-12),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,LayoutOrder=3,ZIndex=16},f)
+      Size=UDim2.fromOffset(0,0),AutomaticSize=Enum.AutomaticSize.XY,BackgroundTransparency=1,LayoutOrder=3,ZIndex=16},f)
     mk('UIListLayout',{
-      SortOrder=Enum.SortOrder.LayoutOrder,VerticalAlignment=Enum.VerticalAlignment.Center,Padding=UDim.new(0,1)},col)
+      SortOrder=Enum.SortOrder.LayoutOrder,HorizontalAlignment=Enum.HorizontalAlignment.Left,Padding=UDim.new(0,2)},col)
     local function stat(order)
       local l=mk('TextLabel',{
         Size=UDim2.fromOffset(0,12),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,RichText=true,
-        Text='',TextSize=10,TextColor3=u.Muted,FontFace=w.Regular,TextXAlignment=Enum.TextXAlignment.Left,
+        Text='',TextSize=10,TextColor3=u.Muted,FontFace=w.Regular,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Center,
         LayoutOrder=order,ZIndex=16},col)
       pcall(function() l.FontFace=Font.new(w.Regular.Family,Enum.FontWeight.Bold) end)
       return l
@@ -5749,12 +5748,12 @@ function V.watermark(win,o)
   local function paint()
     if not f.Parent then return end
     local A,W=u.Accent,Color3.new(1,1,1)
-    fillG.Color=ColorSequence.new(u.Background:Lerp(Color3.new(0,0,0),0.55),u.Background:Lerp(A,0.1),u.Surface:Lerp(A,0.16))
+    fillG.Color=ColorSequence.new(Color3.fromRGB(8,8,12):Lerp(A,0.03),u.Background:Lerp(Color3.new(0,0,0),0.4):Lerp(A,0.06),u.Surface:Lerp(A,0.14))
     strokeG.Color=ColorSequence.new(A,u.StrokeHover)
-    badgeG.Color=ColorSequence.new(A:Lerp(W,0.15),A:Lerp(Color3.new(0,0,0),0.55))
+    badgeG.Rotation=90 badgeG.Color=ColorSequence.new(u.Surface3:Lerp(A,0.12),Color3.fromRGB(7,7,11):Lerp(A,0.05))
     badgeStrokeG.Color=ColorSequence.new(A,u.StrokeHover)
     for _,g2 in ipairs(textG) do g2.Color=ColorSequence.new(W,Color3.fromRGB(176,176,188)) end
-    for _,g2 in ipairs(seps) do g2.Color=ColorSequence.new(A:Lerp(W,0.5),A:Lerp(Color3.new(0,0,0),0.1)) end
+    for _,g2 in ipairs(seps) do g2.Color=ColorSequence.new(A:Lerp(W,0.55)) end
     setStats()
   end
   paint()
@@ -5824,9 +5823,9 @@ function aa:_miniBar()
       local function paint()
         if not bar.Parent then return end
         local A=u.Accent
-        fillG.Color=ColorSequence.new(u.Background:Lerp(Color3.new(0,0,0),0.55),u.Background:Lerp(A,0.1),u.Surface:Lerp(A,0.16))
+        fillG.Color=ColorSequence.new(Color3.fromRGB(8,8,12):Lerp(A,0.03),u.Background:Lerp(Color3.new(0,0,0),0.4):Lerp(A,0.06),u.Surface:Lerp(A,0.14))
         if badgeG then
-          badgeG.Color=ColorSequence.new(A:Lerp(WHITE,0.15),A:Lerp(Color3.new(0,0,0),0.55))
+          badgeG.Rotation=90 badgeG.Color=ColorSequence.new(u.Surface3:Lerp(A,0.12),Color3.fromRGB(7,7,11):Lerp(A,0.05))
           badgeSG.Color=ColorSequence.new(A,u.StrokeHover)
         end
         if st then st.TextColor3=u.Muted:Lerp(u.Background,0.3) end
