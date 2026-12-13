@@ -4748,7 +4748,7 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
-h.PatchBuild='ui-polish-r13'
+h.PatchBuild='ui-polish-r15'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 -- minimize uses the same motion as the library's own close and open (small scale change plus a fade), so it looks
 -- like part of the UI. The mini bar appears where the window was, not in a corner. Touch keeps the instant behaviour.
@@ -6320,41 +6320,20 @@ function V.watermark(win,o)
     BorderSizePixel=0,LayoutOrder=2,ZIndex=16},f)
   mk('UICorner',{CornerRadius=UDim.new(1,0)},pill)
   local fillG=mk('UIGradient',{Rotation=20},pill)
-  local pst=mk('UIStroke',{Color=W,Thickness=1,Transparency=0.2},pill)
-  local pstG=mk('UIGradient',{Rotation=0,Transparency=NumberSequence.new(0,0.7)},pst)
   local lg=win._logo
   local hasLogo=lg and lg.Image and lg.Image~=''
   local inner=mk('Frame',{
     Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,BorderSizePixel=0,ZIndex=16},pill)
-  mk('UIPadding',{PaddingLeft=UDim.new(0,hasLogo and 4 or 14),PaddingRight=UDim.new(0,14)},inner)
+  mk('UIPadding',{PaddingLeft=UDim.new(0,hasLogo and 8 or 14),PaddingRight=UDim.new(0,14)},inner)
   mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
     SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},inner)
-  -- shine sweep (clipped to the pill shape)
-  local clip=mk('CanvasGroup',{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,BorderSizePixel=0,ZIndex=30},pill)
-  mk('UICorner',{CornerRadius=UDim.new(1,0)},clip)
-  local sh=mk('Frame',{
-    AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0,-40,0.5,0),Size=UDim2.new(0,34,1,24),
-    BackgroundColor3=W,BackgroundTransparency=0.45,BorderSizePixel=0,Rotation=16,Visible=false,ZIndex=31},clip)
-  mk('UIGradient',{Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(0.5,0.2),NumberSequenceKeypoint.new(1,1)})},sh)
-  local function shine()
-    if h.Touch or h.Animations~=true or not pill.Parent then return end
-    sh.Position=UDim2.new(0,-40,0.5,0) sh.Visible=true
-    tw(sh,{Position=UDim2.new(0,pill.AbsoluteSize.X+40,0.5,0)},0.9,Enum.EasingStyle.Quint,Enum.EasingDirection.InOut)
-    task.delay(1,function() if sh.Parent then sh.Visible=false end end)
-  end
+  local function shine() end
   local badgeG,badgeSG
   if hasLogo then
-    local badge=mk('Frame',{
-      Size=UDim2.fromOffset(H-8,H-8),BackgroundColor3=W,BorderSizePixel=0,LayoutOrder=1,ZIndex=17},inner)
-    mk('UICorner',{CornerRadius=UDim.new(1,0)},badge)
-    badgeG=mk('UIGradient',{Rotation=90},badge)
-    local bs=mk('UIStroke',{Color=W,Thickness=1,Transparency=0.4},badge)
-    badgeSG=mk('UIGradient',{Rotation=90,Transparency=NumberSequence.new(0,0.8)},bs)
     mk('ImageLabel',{
-      AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(H-16,H-16),
-      BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,ZIndex=18,Image=lg.Image,ImageColor3=lg.ImageColor3,
-      ImageRectOffset=lg.ImageRectOffset,ImageRectSize=lg.ImageRectSize},badge)
+      Size=UDim2.fromOffset(H-2,H-2),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,ZIndex=18,LayoutOrder=1,
+      Image=lg.Image,ImageColor3=lg.ImageColor3,ImageRectOffset=lg.ImageRectOffset,ImageRectSize=lg.ImageRectSize},inner)
   end
   local nameL=mk('TextLabel',{
     Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
@@ -6363,7 +6342,6 @@ function V.watermark(win,o)
   pcall(function() nameL.FontFace=Font.new(w.Regular.Family,Enum.FontWeight.Bold) end)
   local nameG=mk('UIGradient',{Rotation=90},nameL)
   local verText=o.Version
-  if verText==nil and win._subtitleLabel then verText=win._subtitleLabel.Text end
   local verL
   if verText and tostring(verText)~='' and o.Version~=false then
     verL=mk('TextLabel',{
@@ -6388,8 +6366,7 @@ function V.watermark(win,o)
   local function setText()
     local unit=u.Muted:Lerp(W,0.35):ToHex()
     if timeL then
-      local t=math.floor(os.clock()-startAt)
-      local s=t>=3600 and string.format('%d:%02d:%02d',t//3600,(t%3600)//60,t%60) or string.format('%02d:%02d',t//60,t%60)
+      local s=os.date('%H:%M')
       timeL.Text=(gameName~='' and ('<font color="#'..unit..'">'..gameName..'</font>   ') or '')..s
     end
     if statL then
@@ -6437,7 +6414,6 @@ function V.watermark(win,o)
     if not f.Parent then return end
     local A=u.Accent
     fillG.Color=ColorSequence.new(Color3.fromRGB(8,8,12):Lerp(A,0.03),u.Background:Lerp(BLACK,0.4):Lerp(A,0.06),u.Surface:Lerp(A,0.14))
-    pstG.Color=ColorSequence.new(A,u.StrokeHover)
     if badgeG then
       badgeG.Color=ColorSequence.new(u.Surface3:Lerp(A,0.12),Color3.fromRGB(7,7,11):Lerp(A,0.05))
       badgeSG.Color=ColorSequence.new(A,u.StrokeHover)
