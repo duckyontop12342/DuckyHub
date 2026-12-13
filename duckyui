@@ -4748,7 +4748,7 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
-h.PatchBuild='ui-polish-r16'
+h.PatchBuild='ui-polish-r17'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 -- minimize uses the same motion as the library's own close and open (small scale change plus a fade), so it looks
 -- like part of the UI. The mini bar appears where the window was, not in a corner. Touch keeps the instant behaviour.
@@ -6324,7 +6324,7 @@ function V.watermark(win,o)
   local hasLogo=lg and lg.Image and lg.Image~=''
   local inner=mk('Frame',{
     Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,BorderSizePixel=0,ZIndex=16},pill)
-  mk('UIPadding',{PaddingLeft=UDim.new(0,hasLogo and 8 or 16),PaddingRight=UDim.new(0,16)},inner)
+  mk('UIPadding',{PaddingLeft=UDim.new(0,hasLogo and H+4 or 16),PaddingRight=UDim.new(0,hasLogo and H+4 or 16)},inner)
   mk('UIListLayout',{
     FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,
     SortOrder=Enum.SortOrder.LayoutOrder,Padding=UDim.new(0,8)},inner)
@@ -6332,8 +6332,9 @@ function V.watermark(win,o)
   local badgeG,badgeSG
   if hasLogo then
     mk('ImageLabel',{
-      Size=UDim2.fromOffset(H-2,H-2),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,ZIndex=18,LayoutOrder=1,
-      Image=lg.Image,ImageColor3=lg.ImageColor3,ImageRectOffset=lg.ImageRectOffset,ImageRectSize=lg.ImageRectSize},inner)
+      AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,6,0.5,0),
+      Size=UDim2.fromOffset(H-2,H-2),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,ZIndex=18,
+      Image=lg.Image,ImageColor3=lg.ImageColor3,ImageRectOffset=lg.ImageRectOffset,ImageRectSize=lg.ImageRectSize},pill)
   end
   local nameL=mk('TextLabel',{
     Size=UDim2.fromOffset(0,H),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,
