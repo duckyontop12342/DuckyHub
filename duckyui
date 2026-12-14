@@ -4749,7 +4749,7 @@ end)()
 ;(function()
 local V=h._visual
 local tw,mk=V.tw,V.mk
-h.PatchBuild='ui-polish-r18'
+h.PatchBuild='ui-polish-r19'
 pcall(function() print('[Nucleus] patched build: '..h.PatchBuild) end)
 -- minimize uses the same motion as the library's own close and open (small scale change plus a fade), so it looks
 -- like part of the UI. The mini bar appears where the window was, not in a corner. Touch keeps the instant behaviour.
@@ -5926,7 +5926,7 @@ local function readMeta(win)
       local d=HttpService:JSONDecode(readfile(f))
       if type(d)=='table' then
         m.Created=type(d.Created)=='table' and d.Created or {}
-        m.Auto=d.Auto
+        m.Auto=d.Auto m.Sort=d.Sort
       end
     end
   end)
@@ -5935,7 +5935,7 @@ end
 local function writeMeta(win,m)
   pcall(function()
     ensure(win.ConfigFolder)
-    writefile(metaFile(win),HttpService:JSONEncode({Created=m.Created,Auto=m.Auto}))
+    writefile(metaFile(win),HttpService:JSONEncode({Created=m.Created,Auto=m.Auto,Sort=m.Sort}))
   end)
 end
 
@@ -5947,6 +5947,8 @@ function K:ConfigManager(opts)
   self:Section(title)
 
   local meta=readMeta(win)
+  local sortMode=meta.Sort or 'Earliest'
+  local fresh={}
   local typed=''
   local touch=h.Touch
   local BTN=touch and 36 or 30
@@ -5994,6 +5996,11 @@ function K:ConfigManager(opts)
       AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(15,15),
       BackgroundTransparency=1,ImageColor3=active and u.Accent or u.Muted,ScaleType=Enum.ScaleType.Fit},b)
     setIcon(img,icon)
+    local psc=mk('UIScale',{Scale=1},b)
+    b.MouseButton1Down:Connect(function() tw(psc,{Scale=0.92},0.08,Enum.EasingStyle.Quad) end)
+    local function rel() tw(psc,{Scale=1},0.3,Enum.EasingStyle.Quint) end
+    b.MouseButton1Up:Connect(rel)
+    b.MouseLeave:Connect(rel)
     local base=b.BackgroundColor3
     b.MouseEnter:Connect(function()
       tw(b,{BackgroundColor3=base:Lerp(W,0.07)},0.15) tw(img,{ImageColor3=active and u.Accent or u.Text},0.15)
@@ -6063,6 +6070,12 @@ function K:ConfigManager(opts)
     end
     meta=readMeta(win)
     local names=win:ListConfigs()
+    table.sort(names,function(a,b)
+      local ca,cb=tonumber(meta.Created[a]) or 0,tonumber(meta.Created[b]) or 0
+      if sortMode=='AZ' or ca==cb then return a:lower()<b:lower() end
+      if sortMode=='Oldest' then return ca<cb end
+      return ca>cb
+    end)
     if #names==0 then
       local c=card(listF,64,1)
       mk('TextLabel',{
@@ -6074,7 +6087,16 @@ function K:ConfigManager(opts)
       return
     end
     for idx,nm in ipairs(names) do
-      local c=card(listF,touch and 64 or 58,idx)
+      local rowH=touch and 64 or 58
+      local c=card(listF,rowH,idx)
+      c.ClipsDescendants=true
+      local isFresh=fresh[nm]
+      fresh[nm]=nil
+      if isFresh and h.Animations==true and not touch then
+        c.Size=UDim2.new(1,0,0,0)
+        tw(c,{Size=UDim2.new(1,0,0,rowH)},0.4,Enum.EasingStyle.Quint)
+        if V.fadeIn then pcall(V.fadeIn,c,0,0.35) end
+      end
       local A=u.Accent
       local badge=mk('Frame',{
         AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,14,0.5,0),Size=UDim2.fromOffset(28,28),
@@ -6115,7 +6137,7 @@ function K:ConfigManager(opts)
       local bSave=iconBtn(holder,'save',BTN) bSave.LayoutOrder=2
       local bEdit=iconBtn(holder,'pencil',BTN) bEdit.LayoutOrder=3
       local bDel=iconBtn(holder,'trash-2',BTN) bDel.LayoutOrder=4
-      local bLoad=iconBtn(holder,'play',BTN) bLoad.LayoutOrder=5
+      local bLoad=iconBtn(holder,active and 'check' or 'play',BTN,active) bLoad.LayoutOrder=5
       bAuto.MouseButton1Click:Connect(function()
         meta=readMeta(win)
         if meta.Auto==nm then meta.Auto=nil else meta.Auto=nm end
@@ -6127,7 +6149,12 @@ function K:ConfigManager(opts)
       bLoad.MouseButton1Click:Connect(function() doLoad(nm) end)
       bDel.MouseButton1Click:Connect(function()
         win:Confirm({Title='Delete config',Content='Remove '..nm..'? This cannot be undone.',Icon='trash-2',
-          ConfirmText='Delete',Callback=function() doDelete(nm) end})
+          ConfirmText='Delete',Callback=function()
+            if h.Animations==true and not touch then
+              tw(c,{Size=UDim2.new(1,0,0,0)},0.3,Enum.EasingStyle.Quint,Enum.EasingDirection.In)
+              task.delay(0.32,function() doDelete(nm) end)
+            else doDelete(nm) end
+          end})
       end)
       bEdit.MouseButton1Click:Connect(function()
         if nameL:GetAttribute('NU_edit') then return end
@@ -6149,6 +6176,7 @@ function K:ConfigManager(opts)
     end
   end
 
+  local function noop() end
   local function buildTop()
     for _,c in ipairs(top:GetChildren()) do c:Destroy() end
     local createW,refW=touch and 120 or 112,40
@@ -6177,7 +6205,8 @@ function K:ConfigManager(opts)
         nm='config '..n
       end
       if exists(nm) then notify('Name taken','"'..nm..'" already exists. Use its save button to overwrite.','Error') return end
-      if doSave(nm,true) then typed='' tb.Text='' end
+      fresh[nm]=true
+      if doSave(nm,true) then typed='' tb.Text='' else fresh[nm]=nil end
     end
     tb.FocusLost:Connect(function(enter)
       tw(ist,{Color=u.Stroke},0.25) tw(pen,{ImageColor3=u.Muted},0.25)
@@ -6212,14 +6241,49 @@ function K:ConfigManager(opts)
     local ri=mk('ImageLabel',{
       AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(16,16),
       BackgroundTransparency=1,ImageColor3=u.Text,ScaleType=Enum.ScaleType.Fit},rb)
-    setIcon(ri,'refresh-cw')
+    setIcon(ri,'hourglass')
     rb.MouseEnter:Connect(function() tw(rb,{BackgroundColor3=u.Surface2:Lerp(u.Surface3,0.5)},0.15) tw(rst,{Color=u.StrokeHover},0.15) end)
     rb.MouseLeave:Connect(function() tw(rb,{BackgroundColor3=u.Surface2},0.25) tw(rst,{Color=u.Stroke},0.25) end)
     rb.MouseButton1Click:Connect(function()
-      ri.Rotation=0
-      tw(ri,{Rotation=360},0.6,Enum.EasingStyle.Quint)
-      buildRows()
+      local gui=win.Gui
+      local sc=(win.Scale and win.Scale.Scale) or 1
+      local back=mk('TextButton',{
+        Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Text='',AutoButtonColor=false,ZIndex=190},gui)
+      local pw,ph=156*sc,(3*30+10)*sc
+      local ap=rb.AbsolutePosition-gui.AbsolutePosition
+      local pop=mk('Frame',{
+        Position=UDim2.fromOffset(ap.X+rb.AbsoluteSize.X-pw,ap.Y+rb.AbsoluteSize.Y+6*sc),
+        Size=UDim2.fromOffset(pw,ph),BackgroundColor3=u.Surface2,BorderSizePixel=0,ZIndex=191},gui)
+      mk('UICorner',{CornerRadius=UDim.new(0,10)},pop)
+      local pst=mk('UIStroke',{Color=u.Stroke,Thickness=1},pop)
+      pcall(V.sg,pst)
+      mk('UIGradient',{Color=ColorSequence.new(W,Color3.fromRGB(214,214,220)),Rotation=90},pop)
+      mk('UIPadding',{PaddingTop=UDim.new(0,5*sc),PaddingBottom=UDim.new(0,5*sc),PaddingLeft=UDim.new(0,5*sc),PaddingRight=UDim.new(0,5*sc)},pop)
+      mk('UIListLayout',{SortOrder=Enum.SortOrder.LayoutOrder},pop)
+      local function close()
+        tw(pop,{BackgroundTransparency=1},0.12)
+        task.delay(0.13,function() if pop.Parent then pop:Destroy() end if back.Parent then back:Destroy() end end)
+      end
+      back.MouseButton1Click:Connect(close)
+      for n,opt in ipairs({{'AZ','Sort by A-Z'},{'Oldest','Sort by Oldest'},{'Earliest','Sort by Earliest'}}) do
+        local on=(sortMode==opt[1])
+        local ob=mk('TextButton',{
+          Size=UDim2.new(1,0,0,30*sc),BackgroundColor3=u.Surface3,BackgroundTransparency=1,AutoButtonColor=false,
+          Text=opt[2],TextSize=math.floor(13*sc),TextColor3=on and u.Accent or u.Text,FontFace=w.Medium,
+          TextXAlignment=Enum.TextXAlignment.Left,LayoutOrder=n,ZIndex=192},pop)
+        mk('UICorner',{CornerRadius=UDim.new(0,7)},ob)
+        mk('UIPadding',{PaddingLeft=UDim.new(0,10*sc)},ob)
+        ob.MouseEnter:Connect(function() tw(ob,{BackgroundTransparency=0.35},0.12) end)
+        ob.MouseLeave:Connect(function() tw(ob,{BackgroundTransparency=1},0.2) end)
+        ob.MouseButton1Click:Connect(function()
+          sortMode=opt[1]
+          meta=readMeta(win) meta.Sort=sortMode writeMeta(win,meta)
+          close()
+          buildRows()
+        end)
+      end
     end)
+
   end
 
   buildTop()
